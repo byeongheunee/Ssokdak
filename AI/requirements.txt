@@ -1,0 +1,24 @@
+# pip install -r requirements.txt
+# python version: 3.11
+
+# 🗣️ 음성 입력 및 STT
+faster-whisper==1.0.2
+SpeechRecognition==3.10.4
+soundfile==0.12.1
+librosa==0.10.1
+noisereduce==3.0.2
+webrtcvad==2.0.10
+pyaudio==0.2.14
+
+# 🔍 문자열 유사도 기반 웨이크워드 감지
+rapidfuzz==3.5.2
+
+# 🎭 감정 분석 (ONNX 기반)
+optimum==1.17.1
+onnxruntime==1.17.3
+transformers==4.40.1
+torch==2.2.2
+
+# ⚙️ 기타 유틸
+numpy==1.24.4
+tqdm==4.66.4
