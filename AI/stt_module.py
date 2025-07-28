@@ -2,17 +2,14 @@ import os
 import time
 import numpy as np
 import soundfile as sf
-import noisereduce as nr
 import librosa
 from faster_whisper import WhisperModel
 from rapidfuzz import fuzz
 
 class CustomWhisper:
     def __init__(self):
-        try: os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "true"
-        except: pass
-        try: os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
-        except: pass
+        os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "true"
+        os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
         self.last_denoised_audio = None
         self.model = None
         self.wakewords = []
@@ -26,48 +23,38 @@ class CustomWhisper:
         print(f"✅ 웨이크워드 설정: {self.wakewords}")
 
     def run(self, audio_path, language=None):
+        print(f"📥 오디오 파일 불러오기: {audio_path}")
         start = time.time()
 
         # 1. 오디오 로드
         audio, sr = sf.read(audio_path)
-        if sr != 16000:
-            print(f"⚠️ 샘플링 레이트 변환 중: {sr} → 16000")
-            audio = librosa.resample(audio, orig_sr=sr, target_sr=16000)
-            sr = 16000
+        print(f"🔍 원본 샘플링레이트: {sr}, 길이: {len(audio)}프레임, 최대 볼륨: {np.max(np.abs(audio)):.6f}")
 
-        audio = audio.astype(np.float32)
-
-        # 2. 노이즈 제거
-        
-        noise_clip = audio[:int(sr * 0.5)]
-        if np.max(np.abs(audio)) < 1e-4:
-            print("⚠️ 오디오 신호가 너무 작아서 노이즈 제거 생략")
-            denoised = audio
-        else:
-            denoised = nr.reduce_noise(y=audio, y_noise=noise_clip, sr=sr, prop_decrease=0.2)
-        denoised = audio
-        self.last_denoised_audio = denoised
-
-        # 3. STT 추론
+        print("🔎 STT 추론 시작...")
         segments, _ = self.model.transcribe(
-            denoised,
-            beam_size=5,
+            audio,
+            beam_size=1,
             word_timestamps=True,
             language=language,
-            vad_filter=True,
+            vad_filter=False,
             no_speech_threshold=0.3
         )
 
         # 4. 후처리
         dic_list = []
+        segment_count = 0
         for seg in segments:
-            if seg.no_speech_prob > 0.6:
+            segment_count += 1
+            if seg.no_speech_prob > 0.4:
+                print(f"⚠️ 무음 확률 높아 제외됨: {seg.no_speech_prob:.2f}")
                 continue
             for word in seg.words:
                 dic_list.append([word.word, round(word.start, 2), round(word.end, 2)])
 
         result_txt = self._make_txt(dic_list)
-        self.spent_time = round(time.time() - start, 2)
+        print(f"🧾 총 세그먼트 수: {segment_count}, 포함된 단어 수: {len(dic_list)}")
+        print(f"[🗣️ 최종 STT 결과]: {result_txt}")
+        print(f"⏱️ 처리 시간: {round(time.time() - start, 2)}초")
         return dic_list, result_txt
 
     def _make_txt(self, dic_list):
@@ -76,11 +63,12 @@ class CustomWhisper:
     def save_last_audio(self, filename="denoised_output.wav"):
         if self.last_denoised_audio is not None:
             sf.write(filename, self.last_denoised_audio, 16000)
-            print(f"✅ 노이즈 제거 오디오 저장됨: {filename}")
+            print(f"✅ 오디오 저장 완료: {filename}")
         else:
             print("⚠️ 아직 STT가 수행되지 않았습니다.")
 
-# 🔹 웨이크워드 텍스트 파일 로딩 함수
+
+# 웨이크워드 관련
 def load_single_wakeword(filepath):
     with open(filepath, encoding='utf-8') as f:
         for line in f:
@@ -89,12 +77,10 @@ def load_single_wakeword(filepath):
                 return [word]
     return []
 
-# 🔸 단순 포함 여부 판단 (백업용)
 def contains_wakeword(text, wakewords):
     return any(w in text for w in wakewords)
 
-# ✅ 유사도 기반 웨이크워드 판단
-def fuzzy_contains_wakeword(text, wakewords, threshold=85):
+def fuzzy_contains_wakeword(text, wakewords, threshold=0.5):
     for word in wakewords:
         score = fuzz.partial_ratio(word, text)
         if score >= threshold:

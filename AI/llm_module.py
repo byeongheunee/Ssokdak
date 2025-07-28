@@ -37,6 +37,9 @@ class LLMChat:
             context += f"{prefix}: {msg['text']}\n"
         return context.strip()
 
+    def reset(self):
+        self.chat_log = []
+
     def generate_response(self, query):
         self.add_user_message(query)
 
