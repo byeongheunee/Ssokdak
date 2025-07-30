@@ -3,6 +3,7 @@ package com.ssafy.ssokdak.login.controller;
 import com.ssafy.ssokdak.global.jwt.JwtUtil;
 import com.ssafy.ssokdak.login.dto.LoginRequest;
 import com.ssafy.ssokdak.login.dto.LoginResponse;
+import com.ssafy.ssokdak.login.dto.PasswordChangeRequest;
 import com.ssafy.ssokdak.login.dto.SignupRequest;
 import com.ssafy.ssokdak.login.service.AuthService;
 import jakarta.validation.Valid;
@@ -82,5 +83,13 @@ public class UserController {
         String email = jwtUtil.getEmailFromToken(token);
         authService.withdraw(email);
         return ResponseEntity.ok().build();
+    }
+
+    // 비밀번호 변경
+    @PutMapping("/me/password")
+    public ResponseEntity<String> changePassword(@RequestHeader("Authorization") String token, @Valid @RequestBody PasswordChangeRequest request) {
+        String email = jwtUtil.getEmailFromToken(token);
+        authService.changePassword(email, request);
+        return ResponseEntity.ok("비밀번호가 변경되었습니다.");
     }
 }

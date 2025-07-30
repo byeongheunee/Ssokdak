@@ -5,6 +5,7 @@ import com.ssafy.ssokdak.global.exception.ErrorCode;
 import com.ssafy.ssokdak.global.jwt.JwtUtil;
 import com.ssafy.ssokdak.login.dto.LoginRequest;
 import com.ssafy.ssokdak.login.dto.LoginResponse;
+import com.ssafy.ssokdak.login.dto.PasswordChangeRequest;
 import com.ssafy.ssokdak.login.dto.SignupRequest;
 import com.ssafy.ssokdak.login.entity.RefreshToken;
 import com.ssafy.ssokdak.login.entity.User;
@@ -168,6 +169,21 @@ public class AuthService {
         userRepository.delete(user);
 
         log.info("회원 탈퇴 완료: {}", email);
+    }
+
+    @Transactional
+    public void changePassword(String email, PasswordChangeRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new CustomException(ErrorCode.INVALID_PASSWORD);
+        }
+
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+
+        log.info("비밀번호 변경 완료: userId={}, email={}", user.getUserId(), user.getEmail());
     }
 
 }
