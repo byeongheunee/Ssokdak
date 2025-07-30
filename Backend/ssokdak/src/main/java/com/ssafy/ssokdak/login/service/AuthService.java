@@ -155,4 +155,19 @@ public class AuthService {
         log.info("로그아웃 완료: userId={}", storedToken.getUser().getUserId());
     }
 
+    // 회원 탈퇴
+    @Transactional
+    public void withdraw(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        // 연관 리프레시 토큰 삭제
+        refreshTokenRepository.deleteByUser(user);
+
+        // 유저 데이터 실제 삭제
+        userRepository.delete(user);
+
+        log.info("회원 탈퇴 완료: {}", email);
+    }
+
 }

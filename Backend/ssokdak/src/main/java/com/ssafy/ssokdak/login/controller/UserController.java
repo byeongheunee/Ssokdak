@@ -1,5 +1,6 @@
 package com.ssafy.ssokdak.login.controller;
 
+import com.ssafy.ssokdak.global.jwt.JwtUtil;
 import com.ssafy.ssokdak.login.dto.LoginRequest;
 import com.ssafy.ssokdak.login.dto.LoginResponse;
 import com.ssafy.ssokdak.login.dto.SignupRequest;
@@ -7,10 +8,7 @@ import com.ssafy.ssokdak.login.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
@@ -20,6 +18,7 @@ import java.util.Map;
 public class UserController {
 
     private final AuthService authService;
+    private final JwtUtil jwtUtil;
 
     // 회원가입 API
     @PostMapping("/signup")
@@ -75,5 +74,13 @@ public class UserController {
         String refreshToken = request.get("refreshToken");
         authService.logout(refreshToken);
         return ResponseEntity.ok("로그아웃 성공");
+    }
+
+    // 회원 탈퇴
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> withdraw(@RequestHeader("Authorization") String token) {
+        String email = jwtUtil.getEmailFromToken(token);
+        authService.withdraw(email);
+        return ResponseEntity.ok().build();
     }
 }
