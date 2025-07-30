@@ -15,25 +15,47 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<String> handleIllegalArgument(IllegalArgumentException e) {
-        log.warn("비즈니스 로직 에러: {}", e.getMessage());
-        return ResponseEntity.badRequest().body(e.getMessage());
+    // 1. CustomException 처리 (우리가 정의한 에러)
+    @ExceptionHandler(CustomException.class)
+    public ResponseEntity<Map<String, Object>> handleCustomException(CustomException e) {
+        ErrorCode errorCode = e.getErrorCode();
+        Map<String, Object> body = new HashMap<>();
+        body.put("status", errorCode.getStatus().value());
+        body.put("code", errorCode.getCode());
+        body.put("message", errorCode.getMessage());
+        return new ResponseEntity<>(body, errorCode.getStatus());
     }
 
+    // 2. 유효성 검증 에러
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, String>> handleValidationExceptions(MethodArgumentNotValidException ex) {
-        Map<String, String> errors = new HashMap<>();
-        ex.getBindingResult().getFieldErrors().forEach(error ->
-                errors.put(error.getField(), error.getDefaultMessage()));
-
-        log.warn("Validation 에러: {}", errors);
-        return ResponseEntity.badRequest().body(errors);
+    public ResponseEntity<Map<String, Object>> handleValidationExceptions(MethodArgumentNotValidException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("status", HttpStatus.BAD_REQUEST.value());
+        body.put("code", "INVALID_INPUT");
+        StringBuilder msg = new StringBuilder();
+        ex.getBindingResult().getFieldErrors().forEach(error -> msg.append(error.getDefaultMessage()).append("; "));
+        body.put("message", msg.toString());
+        return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
     }
 
+    // 3. JWT 관련 예외
     @ExceptionHandler(JwtException.class)
-    public ResponseEntity<String> handleJwtException(JwtException e) {
-        log.warn("JWT 에러: {}", e.getMessage());
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
+    public ResponseEntity<Map<String, Object>> handleJwtException(JwtException e) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("status", HttpStatus.UNAUTHORIZED.value());
+        body.put("code", "INVALID_TOKEN");
+        body.put("message", "유효하지 않은 토큰입니다.");
+        return new ResponseEntity<>(body, HttpStatus.UNAUTHORIZED);
+    }
+
+    // 4. 그 외 모든 예외 (서버 오류)
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> handleOtherExceptions(Exception e) {
+        log.error("서버 오류: ", e);
+        Map<String, Object> body = new HashMap<>();
+        body.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
+        body.put("code", "INTERNAL_ERROR");
+        body.put("message", "서버 오류가 발생했습니다.");
+        return new ResponseEntity<>(body, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 }

@@ -1,5 +1,7 @@
 package com.ssafy.ssokdak.login.service;
 
+import com.ssafy.ssokdak.global.exception.CustomException;
+import com.ssafy.ssokdak.global.exception.ErrorCode;
 import com.ssafy.ssokdak.global.jwt.JwtUtil;
 import com.ssafy.ssokdak.login.dto.LoginRequest;
 import com.ssafy.ssokdak.login.dto.LoginResponse;
@@ -35,12 +37,12 @@ public class AuthService {
 
         // 1. 이메일 중복 검사
         if (userRepository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException("이미 존재하는 이메일입니다.");
+            throw new CustomException(ErrorCode.DUPLICATE_EMAIL);
         }
 
         // 2. 닉네임 중복 검사
         if (userRepository.existsByNickname(request.nickname())) {
-            throw new IllegalArgumentException("이미 존재하는 닉네임입니다.");
+            throw new CustomException(ErrorCode.DUPLICATE_NICKNAME);
         }
 
         // 3. 비밀번호 암호화 후 User 엔티티 생성
@@ -50,8 +52,8 @@ public class AuthService {
                 .nickname(request.nickname())
                 .build();
 
-        User savedUser = userRepository.save(user);
-        log.info("회원가입 완료: userId={}, email={}", savedUser.getUserId(), savedUser.getEmail());
+        userRepository.save(user);
+        log.info("회원가입 완료: email={}", user.getEmail());
     }
 
     // 2. 이메일 중복 검사
@@ -71,11 +73,11 @@ public class AuthService {
 
         // 1. 이메일로 유저 조회 (없으면 예외)
         User user = userRepository.findByEmail(request.email())
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 이메일입니다."));
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
         // 2. 비밀번호 일치 확인
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
+            throw new CustomException(ErrorCode.INVALID_PASSWORD);
         }
 
         // 3. JWT 액세스/리프레시 토큰 발급
@@ -120,17 +122,17 @@ public class AuthService {
     public LoginResponse refreshToken(String refreshToken) {
         // 1. 리프레시 토큰 검증
         if (!jwtUtil.validateToken(refreshToken)) {
-            throw new IllegalArgumentException("유효하지 않은 리프레시 토큰입니다.");
+            throw new CustomException(ErrorCode.INVALID_TOKEN);
         }
 
         // 2. DB에서 리프레시 토큰 조회
         RefreshToken storedToken = refreshTokenRepository.findByToken(refreshToken)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 리프레시 토큰입니다."));
+                .orElseThrow(() -> new CustomException(ErrorCode.INVALID_TOKEN));
 
         // 3. 만료 시간 체크
         if (storedToken.getExpiredAt().isBefore(LocalDateTime.now())) {
             refreshTokenRepository.delete(storedToken);
-            throw new IllegalArgumentException("만료된 리프레시 토큰입니다.");
+            throw new CustomException(ErrorCode.TOKEN_EXPIRED);
         }
 
         // 4. 새로운 액세스 토큰 발급
@@ -147,7 +149,7 @@ public class AuthService {
     @Transactional
     public void logout(String refreshToken) {
         RefreshToken storedToken = refreshTokenRepository.findByToken(refreshToken)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 리프레시 토큰입니다."));
+                .orElseThrow(() -> new CustomException(ErrorCode.INVALID_TOKEN));
 
         refreshTokenRepository.delete(storedToken);
         log.info("로그아웃 완료: userId={}", storedToken.getUser().getUserId());
