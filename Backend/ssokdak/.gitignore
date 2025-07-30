@@ -409,6 +409,9 @@ gradle-app.setting
 application-secret.yml
 src/main/resources/application-secret.yml
 
+application-secret.properties
+src/main/resources/application-secret.properties
+
 # Environment variables
 .env
 .env.*
