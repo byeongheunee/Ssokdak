@@ -31,4 +31,8 @@ public class User {
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    public void updatePassword(String newPassword) {
+        this.password = newPassword;
+    }
 }

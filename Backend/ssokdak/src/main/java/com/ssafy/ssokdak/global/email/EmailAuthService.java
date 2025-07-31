@@ -85,4 +85,17 @@ public class EmailAuthService {
 
         return code.toString();
     }
+
+    // 이메일 인증 완료 여부 플래그 체크
+    public boolean isEmailVerified(String email) {
+        String verifiedKey = "EMAIL_VERIFIED:" + email;
+        String verified = redisTemplate.opsForValue().get(verifiedKey);
+        return "true".equals(verified);
+    }
+
+    // 이메일 인증 완료 플래그 삭제 (회원가입, 비번변경 등 후에 호출)
+    public void deleteVerifiedFlag(String email) {
+        String verifiedKey = "EMAIL_VERIFIED:" + email;
+        redisTemplate.delete(verifiedKey);
+    }
 }

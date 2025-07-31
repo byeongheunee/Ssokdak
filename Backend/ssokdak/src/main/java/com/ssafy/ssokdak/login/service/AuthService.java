@@ -199,4 +199,11 @@ public class AuthService {
         log.info("비밀번호 변경 완료: userId={}, email={}", user.getUserId(), user.getEmail());
     }
 
+    @Transactional
+    public void resetPassword(String email, String newPassword) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+        user.updatePassword(passwordEncoder.encode(newPassword));
+    }
+
 }

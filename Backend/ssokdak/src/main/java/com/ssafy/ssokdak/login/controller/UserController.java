@@ -1,10 +1,10 @@
 package com.ssafy.ssokdak.login.controller;
 
+import com.ssafy.ssokdak.global.email.EmailAuthService;
+import com.ssafy.ssokdak.global.exception.CustomException;
+import com.ssafy.ssokdak.global.exception.ErrorCode;
 import com.ssafy.ssokdak.global.jwt.JwtUtil;
-import com.ssafy.ssokdak.login.dto.LoginRequest;
-import com.ssafy.ssokdak.login.dto.LoginResponse;
-import com.ssafy.ssokdak.login.dto.PasswordChangeRequest;
-import com.ssafy.ssokdak.login.dto.SignupRequest;
+import com.ssafy.ssokdak.login.dto.*;
 import com.ssafy.ssokdak.login.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +20,7 @@ public class UserController {
 
     private final AuthService authService;
     private final JwtUtil jwtUtil;
+    private final EmailAuthService emailAuthService;
 
     // 회원가입 API
     @PostMapping("/signup")
@@ -91,5 +92,29 @@ public class UserController {
         String email = jwtUtil.getEmailFromToken(token);
         authService.changePassword(email, request);
         return ResponseEntity.ok("비밀번호가 변경되었습니다.");
+    }
+
+    // 비밀 번호 찾기 - 이메일 인증코드 전송
+    @PostMapping("/password-reset/send")
+    public ResponseEntity<Void> sendPasswordResetCode(@RequestBody PasswordResetEmailRequest request) {
+        emailAuthService.sendAuthCode(request.email());
+        return ResponseEntity.ok().build();
+    }
+
+    // 비밀 번호 재설정
+    @PostMapping("/password-reset")
+    public ResponseEntity<String> resetPassword(@RequestBody PasswordResetRequest request) {
+        // 1. 이메일 인증 여부(플래그) 체크
+        if (!emailAuthService.isEmailVerified(request.email())) {
+            throw new CustomException(ErrorCode.EMAIL_NOT_VERIFIED);
+        }
+
+        // 2. 비밀번호 변경
+        authService.resetPassword(request.email(), request.newPassword());
+
+        // 3. 인증 플래그 삭제(재사용 방지)
+        emailAuthService.deleteVerifiedFlag(request.email());
+
+        return ResponseEntity.ok("비밀번호가 재설정되었습니다.");
     }
 }
