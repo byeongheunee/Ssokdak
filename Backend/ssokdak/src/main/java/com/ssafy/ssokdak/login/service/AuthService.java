@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
@@ -32,7 +33,6 @@ public class AuthService {
     private final JwtUtil jwtUtil;
     private final RefreshTokenRepository refreshTokenRepository;
     private final StringRedisTemplate redisTemplate;
-
 
     // 1. 회원가입 로직 - 중복 체크 추가
     @Transactional
@@ -161,12 +161,20 @@ public class AuthService {
 
     // 로그아웃 메서드 (추가 기능)
     @Transactional
-    public void logout(String refreshToken) {
+    public void logout(String refreshToken, String accessToken) {
+        // 1. 리프레시 토큰 DB 삭제 (기존과 동일)
         RefreshToken storedToken = refreshTokenRepository.findByToken(refreshToken)
                 .orElseThrow(() -> new CustomException(ErrorCode.INVALID_TOKEN));
 
         refreshTokenRepository.delete(storedToken);
-        log.info("로그아웃 완료: userId={}", storedToken.getUser().getUserId());
+
+        // 2. 액세스 토큰 블랙리스트에 등록
+        long remain = jwtUtil.getExpirationFromToken(accessToken).getTime() - System.currentTimeMillis();
+        if (remain > 0) {
+            redisTemplate.opsForValue().set("BL_TOKEN:" + accessToken, "logout", remain, TimeUnit.MILLISECONDS);
+        }
+
+        log.info("로그아웃: 블랙리스트 등록 userId={}, 남은 ms={}", storedToken.getUser().getUserId(), remain);
     }
 
     // 회원 탈퇴

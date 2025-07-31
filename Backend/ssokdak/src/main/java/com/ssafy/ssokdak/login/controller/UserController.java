@@ -8,6 +8,7 @@ import com.ssafy.ssokdak.login.dto.*;
 import com.ssafy.ssokdak.login.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,6 +22,7 @@ public class UserController {
     private final AuthService authService;
     private final JwtUtil jwtUtil;
     private final EmailAuthService emailAuthService;
+    private final StringRedisTemplate redisTemplate;
 
     // 회원가입 API
     @PostMapping("/signup")
@@ -72,9 +74,13 @@ public class UserController {
 
     // 로그아웃 API
     @PostMapping("/logout")
-    public ResponseEntity<String> logout(@RequestBody Map<String, String> request) {
+    public ResponseEntity<String> logout(@RequestHeader("Authorization") String token, @RequestBody Map<String, String> request) {
+        String accessToken = jwtUtil.extractToken(token);
         String refreshToken = request.get("refreshToken");
-        authService.logout(refreshToken);
+
+        // 1. 블랙리스트 등록
+        authService.logout(refreshToken, accessToken);
+
         return ResponseEntity.ok("로그아웃 성공");
     }
 
