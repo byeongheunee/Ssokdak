@@ -13,6 +13,7 @@ import com.ssafy.ssokdak.login.repository.RefreshTokenRepository;
 import com.ssafy.ssokdak.login.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,11 +31,20 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final StringRedisTemplate redisTemplate;
+
 
     // 1. 회원가입 로직 - 중복 체크 추가
     @Transactional
     public void signup(SignupRequest request) {
         log.info("회원가입 시도: {}", request.email());
+
+        // 이메일 인증 플래그 확인
+        String verifiedKey = "EMAIL_VERIFIED:" + request.email();
+        String verified = redisTemplate.opsForValue().get(verifiedKey);
+        if (!"true".equals(verified)) {
+            throw new CustomException(ErrorCode.EMAIL_NOT_VERIFIED);
+        }
 
         // 1. 이메일 중복 검사
         if (userRepository.existsByEmail(request.email())) {
@@ -54,6 +64,9 @@ public class AuthService {
                 .build();
 
         userRepository.save(user);
+
+        redisTemplate.delete(verifiedKey);
+
         log.info("회원가입 완료: email={}", user.getEmail());
     }
 

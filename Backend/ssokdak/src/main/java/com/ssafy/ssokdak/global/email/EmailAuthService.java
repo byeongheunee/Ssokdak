@@ -53,7 +53,12 @@ public class EmailAuthService {
         if (savedCode.equals(inputCode)) {
             // 인증 성공 시 즉시 삭제 (재사용 방지)
             redisTemplate.delete(key);
-            log.info("이메일 인증 성공: {}", email);
+
+            // 10분간 이메일 인증 완료 플래그 저장
+            String verifiedKey = "EMAIL_VERIFIED:" + email;
+            redisTemplate.opsForValue().set(verifiedKey, "true", 10, TimeUnit.MINUTES);
+
+            log.info("이메일 인증 성공, 인증 완료 플래그 저장: {}", email);
             return true;
         }
 
