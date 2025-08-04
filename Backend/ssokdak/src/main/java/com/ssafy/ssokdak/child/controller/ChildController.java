@@ -60,4 +60,12 @@ public class ChildController {
 
         return ResponseEntity.ok(Map.of("message", "자녀 정보가 수정되었습니다."));
     }
+
+    @DeleteMapping("/{childId}")
+    public ResponseEntity<Map<String, String>> deleteChild(@RequestHeader("Authorization") String token, @PathVariable Long childId) {
+        String email = jwtUtil.getEmailFromToken(token);
+        childService.deleteChild(email, childId);
+
+        return ResponseEntity.ok(Map.of("message", "자녀가 삭제되었습니다."));
+    }
 }

@@ -107,4 +107,19 @@ public class ChildService {
         child.setDeviceSerialNumber(request.deviceSerialNumber());
         child.setWakeWord(request.wakeWord());
     }
+
+    @Transactional
+    public void deleteChild(String email, Long childId) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        Child child = childRepository.findById(childId)
+                .orElseThrow(() -> new CustomException(ErrorCode.CHILD_NOT_FOUND));
+
+        if (!child.getUser().equals(user)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+
+        childRepository.delete(child);
+    }
 }
