@@ -1,10 +1,53 @@
 <script setup>
+import { ref } from 'vue'
 import MainPage from './components/MainPage.vue'
+import LoginPage from './components/LoginPage.vue'
+import SignupPage from './components/SignupPage.vue'
+import SignupStep2 from './components/SignupStep2.vue'
+
+const currentPage = ref('main') // 'main', 'login', 'signup', 또는 'signup-step2'
+
+const showLoginPage = () => {
+  currentPage.value = 'login'
+}
+
+const showSignupPage = () => {
+  currentPage.value = 'signup'
+}
+
+const showSignupStep2 = () => {
+  currentPage.value = 'signup-step2'
+}
+
+const showMainPage = (pageIndex = 0) => {
+  currentPage.value = 'main'
+  // 메인페이지로 돌아갈 때 특정 섹션으로 스크롤하는 로직 추가 가능
+}
 </script>
 
 <template>
   <div id="app">
-    <MainPage />
+    <MainPage 
+      v-if="currentPage === 'main'" 
+      @show-login="showLoginPage"
+      @show-signup="showSignupPage"
+    />
+    <LoginPage 
+      v-if="currentPage === 'login'" 
+      @navigate-to-main="showMainPage"
+      @show-signup="showSignupPage"
+    />
+    <SignupPage 
+      v-if="currentPage === 'signup'" 
+      @navigate-to-main="showMainPage"
+      @show-login="showLoginPage"
+      @show-signup-step2="showSignupStep2"
+    />
+    <SignupStep2 
+      v-if="currentPage === 'signup-step2'" 
+      @navigate-to-main="showMainPage"
+      @show-login="showLoginPage"
+    />
   </div>
 </template>
 
@@ -34,5 +77,24 @@ html, body {
   font-family: "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
   line-height: 1.6;
   color: #333;
+}
+
+/* 스크롤바 숨기기 (기능은 유지) */
+html {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+html::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
+#app {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+#app::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
 }
 </style>

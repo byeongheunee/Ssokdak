@@ -44,8 +44,8 @@
         <!-- 비로그인 상태 버튼 -->
         <template v-if="!isLoggedIn">
           <div class="button-group">
-            <button class="primary-btn">{{ actionButtonText.primary }}</button>
-            <button class="secondary-btn">{{ actionButtonText.secondary }}</button>
+            <button class="primary-btn" @click="handleSignup">{{ actionButtonText.primary }}</button>
+            <button class="secondary-btn" @click="handleLogin">{{ actionButtonText.secondary }}</button>
           </div>
         </template>
         
@@ -81,6 +81,12 @@ export default {
   methods: {
     navigateTo(pageIndex) {
       this.$emit('navigate', pageIndex)
+    },
+    handleLogin() {
+      this.$emit('login')
+    },
+    handleSignup() {
+      this.$emit('signup')
     }
   },
   computed: {
@@ -152,7 +158,7 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  /* flex: 1; 남은 공간 차지 */
+  flex: 1; /* 남은 공간 차지 */
 }
 
 /* Navigation */

@@ -1,7 +1,7 @@
 <template>
   <div class="main-page">
     <!-- Header Component -->
-    <Header :isLoggedIn="false" @navigate="handleNavigation" />
+    <Header :isLoggedIn="false" @navigate="handleNavigation" @login="handleLogin" @signup="handleSignup" />
     
     <!-- Main Content 1 -->
     <div class="main-content">
@@ -307,6 +307,13 @@ export default {
   methods: {
     handleNavigation(pageIndex) {
       this.scrollToPage(pageIndex)
+    },
+    handleLogin() {
+      this.$emit('show-login')
+    },
+    handleSignup() {
+      // 회원가입 페이지로 이동
+      this.$emit('show-signup')
     },
     scrollToPage(pageIndex) {
       if (pageIndex >= 0 && pageIndex < this.pages?.length) {
