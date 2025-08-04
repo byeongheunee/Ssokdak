@@ -4,8 +4,9 @@ import MainPage from './components/MainPage.vue'
 import LoginPage from './components/LoginPage.vue'
 import SignupPage from './components/SignupPage.vue'
 import SignupStep2 from './components/SignupStep2.vue'
+import ChildInfo from './components/ChildInfo.vue'
 
-const currentPage = ref('main') // 'main', 'login', 'signup', 또는 'signup-step2'
+const currentPage = ref('child-info') // 'main', 'login', 'signup', 'signup-step2', 'child-info', 'dashboard'
 
 const showLoginPage = () => {
   currentPage.value = 'login'
@@ -22,6 +23,25 @@ const showSignupStep2 = () => {
 const showMainPage = (pageIndex = 0) => {
   currentPage.value = 'main'
   // 메인페이지로 돌아갈 때 특정 섹션으로 스크롤하는 로직 추가 가능
+}
+
+const showChildInfoPage = () => {
+  currentPage.value = 'child-info'
+}
+
+const showDashboardPage = () => {
+  currentPage.value = 'dashboard'
+}
+
+// 로그인 후 페이지 네비게이션 처리
+const handlePageNavigation = (pageName) => {
+  if (pageName === 'main') {
+    showMainPage()
+  } else if (pageName === 'dashboard') {
+    showDashboardPage()
+  } else if (pageName === 'childInfo') {
+    showChildInfoPage()
+  }
 }
 </script>
 
@@ -47,6 +67,10 @@ const showMainPage = (pageIndex = 0) => {
       v-if="currentPage === 'signup-step2'" 
       @navigate-to-main="showMainPage"
       @show-login="showLoginPage"
+    />
+    <ChildInfo 
+      v-if="currentPage === 'child-info'" 
+      @navigateToPage="handlePageNavigation"
     />
   </div>
 </template>

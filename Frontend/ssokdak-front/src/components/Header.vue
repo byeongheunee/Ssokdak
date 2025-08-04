@@ -31,8 +31,9 @@
           
           <!-- 로그인 상태 네비게이션 -->
           <template v-else>
-            <a href="#" class="nav-link">메인페이지</a>
-            <a href="#" class="nav-link">대시보드</a>
+            <a href="#" class="nav-link" @click.prevent="navigateToPage('main')">메인페이지</a>
+            <a href="#" class="nav-link" @click.prevent="navigateToPage('dashboard')">대시보드</a>
+            <a href="#" class="nav-link" @click.prevent="navigateToPage('childInfo')">아기 정보</a>
           </template>
         </nav>
       </div>
@@ -81,6 +82,9 @@ export default {
   methods: {
     navigateTo(pageIndex) {
       this.$emit('navigate', pageIndex)
+    },
+    navigateToPage(pageName) {
+      this.$emit('navigateToPage', pageName)
     },
     handleLogin() {
       this.$emit('login')
