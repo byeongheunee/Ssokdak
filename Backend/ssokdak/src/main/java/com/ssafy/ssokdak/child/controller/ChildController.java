@@ -1,0 +1,34 @@
+package com.ssafy.ssokdak.child.controller;
+
+import com.ssafy.ssokdak.child.dto.ChildCreateRequest;
+import com.ssafy.ssokdak.child.service.ChildService;
+import com.ssafy.ssokdak.global.jwt.JwtUtil;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("api/children")
+@RequiredArgsConstructor
+public class ChildController {
+
+    private final ChildService childService;
+    private final JwtUtil jwtUtil;
+
+    @PostMapping
+    public ResponseEntity<Map<String, Object>> createChild(@RequestHeader("Authorization") String token, @RequestBody ChildCreateRequest request) {
+
+        // 1. JWT 토큰에서 보호자 이메일 추출
+        String email = jwtUtil.getEmailFromToken(token);
+
+        // 2. 자녀 등록 처리
+        Long childId = childService.createChild(email, request);
+
+        return ResponseEntity.ok(Map.of(
+                "childId", childId,
+                "message", "자녀 등록이 완료되었습니다."
+        ));
+    }
+}
