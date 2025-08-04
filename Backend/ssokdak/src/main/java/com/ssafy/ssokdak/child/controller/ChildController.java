@@ -1,12 +1,14 @@
 package com.ssafy.ssokdak.child.controller;
 
 import com.ssafy.ssokdak.child.dto.ChildCreateRequest;
+import com.ssafy.ssokdak.child.dto.ChildResponse;
 import com.ssafy.ssokdak.child.service.ChildService;
 import com.ssafy.ssokdak.global.jwt.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -30,5 +32,14 @@ public class ChildController {
                 "childId", childId,
                 "message", "자녀 등록이 완료되었습니다."
         ));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<ChildResponse>> getChildren(@RequestHeader("Authorization") String token) {
+
+        String email = jwtUtil.getEmailFromToken(token);
+        List<ChildResponse> children = childService.getChildren(email);
+
+        return ResponseEntity.ok(children);
     }
 }

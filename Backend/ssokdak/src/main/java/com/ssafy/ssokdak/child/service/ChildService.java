@@ -1,6 +1,7 @@
 package com.ssafy.ssokdak.child.service;
 
 import com.ssafy.ssokdak.child.dto.ChildCreateRequest;
+import com.ssafy.ssokdak.child.dto.ChildResponse;
 import com.ssafy.ssokdak.child.entity.Child;
 import com.ssafy.ssokdak.child.repository.ChildRepository;
 import com.ssafy.ssokdak.global.exception.CustomException;
@@ -10,6 +11,8 @@ import com.ssafy.ssokdak.login.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -39,5 +42,23 @@ public class ChildService {
 
         childRepository.save(child);
         return child.getChildId();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ChildResponse> getChildren(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        return childRepository.findByUser(user)
+                .stream()
+                .map(c -> new ChildResponse(
+                        c.getChildId(),
+                        c.getChildName(),
+                        c.getBirth(),
+                        c.getGender(),
+                        c.getWakeWord(),
+                        c.getDeviceStatus()
+                ))
+                .toList();
     }
 }
