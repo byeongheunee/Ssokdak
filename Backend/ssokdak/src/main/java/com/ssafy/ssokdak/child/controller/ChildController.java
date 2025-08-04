@@ -92,4 +92,25 @@ public class ChildController {
 
         return ResponseEntity.ok(Map.of("message", "성향이 수정되었습니다."));
     }
+
+    // 감지어 등록
+    @PostMapping("/{childId}/detect-words")
+    public ResponseEntity<Map<String, Object>> addDetectword(@RequestHeader("Authorization") String token, @PathVariable Long childId, @RequestBody DetectWordRequest request) {
+        String email = jwtUtil.getEmailFromToken(token);
+        Long detectWordId = childService.addDetectWord(email, childId, request.word());
+
+        return ResponseEntity.ok(Map.of(
+                "detectWordId", detectWordId,
+                "message", "감지어가 등록되었습니다."
+        ));
+    }
+
+    // 감지어 목록 조회
+    @GetMapping("/{childId}/detect-words")
+    public ResponseEntity<List<DetectWordResponse>> getDetectWords(@RequestHeader("Authorization") String token,  @PathVariable Long childId) {
+        String email = jwtUtil.getEmailFromToken(token);
+        List<DetectWordResponse> detectWords = childService.getDetectWords(email, childId);
+
+        return ResponseEntity.ok(detectWords);
+    }
 }

@@ -3,8 +3,10 @@ package com.ssafy.ssokdak.child.service;
 import com.ssafy.ssokdak.child.dto.*;
 import com.ssafy.ssokdak.child.entity.Child;
 import com.ssafy.ssokdak.child.entity.ChildDescription;
+import com.ssafy.ssokdak.child.entity.DetectWord;
 import com.ssafy.ssokdak.child.repository.ChildDescriptionRepository;
 import com.ssafy.ssokdak.child.repository.ChildRepository;
+import com.ssafy.ssokdak.child.repository.DetectWordRepository;
 import com.ssafy.ssokdak.global.exception.CustomException;
 import com.ssafy.ssokdak.global.exception.ErrorCode;
 import com.ssafy.ssokdak.login.entity.User;
@@ -23,6 +25,7 @@ public class ChildService {
     private final ChildRepository childRepository;
     private final UserRepository userRepository;
     private final ChildDescriptionRepository childDescriptionRepository;
+    private final DetectWordRepository detectWordRepository;
 
     private User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
@@ -170,5 +173,32 @@ public class ChildService {
         }
 
         description.setContent(content);
+    }
+
+    @Transactional
+    public Long addDetectWord(String email, Long childId, String word) {
+        User user = getUserByEmail(email);
+        Child child = getChildById(childId);
+        validateChildOwnership(user, child);
+
+        DetectWord detectWord = DetectWord.builder()
+                .child(child)
+                .word(word)
+                .build();
+
+        detectWordRepository.save(detectWord);
+        return detectWord.getDetectWordId();
+    }
+
+    @Transactional(readOnly = true)
+    public List<DetectWordResponse> getDetectWords(String email, Long childId) {
+        User user = getUserByEmail(email);
+        Child child = getChildById(childId);
+        validateChildOwnership(user, child);
+
+        return detectWordRepository.findByChild(child)
+                .stream()
+                .map(dw -> new DetectWordResponse(dw.getDetectWordId(), dw.getWord()))
+                .toList();
     }
 }
