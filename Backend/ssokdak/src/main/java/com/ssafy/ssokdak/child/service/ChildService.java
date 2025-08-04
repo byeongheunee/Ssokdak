@@ -201,4 +201,18 @@ public class ChildService {
                 .map(dw -> new DetectWordResponse(dw.getDetectWordId(), dw.getWord()))
                 .toList();
     }
+
+    @Transactional
+    public void deleteDetectWord(String email, Long detectWordId) {
+        User user = getUserByEmail(email);
+
+        DetectWord detectWord = detectWordRepository.findById(detectWordId)
+                .orElseThrow(() -> new CustomException(ErrorCode.DETECT_WORD_NOT_FOUND));
+
+        if (!detectWord.getChild().getUser().equals(user)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+
+        detectWordRepository.delete(detectWord);
+    }
 }

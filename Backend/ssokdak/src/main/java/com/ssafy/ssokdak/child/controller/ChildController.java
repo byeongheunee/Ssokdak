@@ -113,4 +113,12 @@ public class ChildController {
 
         return ResponseEntity.ok(detectWords);
     }
+
+    @DeleteMapping("/detect-words/{detectWordId}")
+    public ResponseEntity<Map<String, String>> deleteDetectWord(@RequestHeader("Authorization") String token, @PathVariable Long detectWordId) {
+        String email = jwtUtil.getEmailFromToken(token);
+        childService.deleteDetectWord(email, detectWordId);
+
+        return ResponseEntity.ok(Map.of("message", "감지어가 삭제되었습니다."));
+    }
 }
