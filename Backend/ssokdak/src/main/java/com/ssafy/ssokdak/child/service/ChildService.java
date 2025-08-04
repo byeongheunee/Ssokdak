@@ -3,6 +3,7 @@ package com.ssafy.ssokdak.child.service;
 import com.ssafy.ssokdak.child.dto.ChildCreateRequest;
 import com.ssafy.ssokdak.child.dto.ChildDetailResponse;
 import com.ssafy.ssokdak.child.dto.ChildResponse;
+import com.ssafy.ssokdak.child.dto.ChildUpdateRequest;
 import com.ssafy.ssokdak.child.entity.Child;
 import com.ssafy.ssokdak.child.repository.ChildRepository;
 import com.ssafy.ssokdak.global.exception.CustomException;
@@ -69,7 +70,7 @@ public class ChildService {
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
         Child child = childRepository.findById(childId)
-                .orElseThrow(() -> new CustomException(ErrorCode.INTERNAL_ERROR));
+                .orElseThrow(() -> new CustomException(ErrorCode.CHILD_NOT_FOUND));
 
         if (!child.getUser().equals(user)) {
             throw new CustomException(ErrorCode.UNAUTHORIZED);
@@ -85,5 +86,25 @@ public class ChildService {
                 child.getDeviceStatus(),
                 child.getFirmwareVersion()
         );
+    }
+
+    @Transactional
+    public void updateChild(String email, Long childId, ChildUpdateRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        Child child = childRepository.findById(childId)
+                .orElseThrow(() -> new CustomException(ErrorCode.CHILD_NOT_FOUND));
+
+        if (!child.getUser().equals(user)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+
+        // 정보 수정
+        child.setChildName(request.childName());
+        child.setBirth(request.birth());
+        child.setGender(request.gender());
+        child.setDeviceSerialNumber(request.deviceSerialNumber());
+        child.setWakeWord(request.wakeWord());
     }
 }

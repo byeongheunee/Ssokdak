@@ -3,6 +3,7 @@ package com.ssafy.ssokdak.child.controller;
 import com.ssafy.ssokdak.child.dto.ChildCreateRequest;
 import com.ssafy.ssokdak.child.dto.ChildDetailResponse;
 import com.ssafy.ssokdak.child.dto.ChildResponse;
+import com.ssafy.ssokdak.child.dto.ChildUpdateRequest;
 import com.ssafy.ssokdak.child.service.ChildService;
 import com.ssafy.ssokdak.global.jwt.JwtUtil;
 import lombok.RequiredArgsConstructor;
@@ -50,5 +51,13 @@ public class ChildController {
         ChildDetailResponse response = childService.getChildDetail(email, childId);
 
         return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/{childId}")
+    public ResponseEntity<Map<String, String>> updateChild (@RequestHeader("Authorization") String token, @PathVariable Long childId,  @RequestBody ChildUpdateRequest request) {
+        String email = jwtUtil.getEmailFromToken(token);
+        childService.updateChild(email, childId, request);
+
+        return ResponseEntity.ok(Map.of("message", "자녀 정보가 수정되었습니다."));
     }
 }
