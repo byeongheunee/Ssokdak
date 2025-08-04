@@ -136,4 +136,25 @@ public class ChildService {
 
         childRepository.delete(child);
     }
+
+    @Transactional
+    public Long addDescription(String email, Long childId, String content) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        Child child = childRepository.findById(childId)
+                .orElseThrow(() -> new CustomException(ErrorCode.CHILD_NOT_FOUND));
+
+        if (!child.getUser().equals(user)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+
+        ChildDescription description = ChildDescription.builder()
+                .child(child)
+                .content(content)
+                .build();
+
+        childDescriptionRepository.save(description);
+        return description.getDescriptionId();
+    }
 }

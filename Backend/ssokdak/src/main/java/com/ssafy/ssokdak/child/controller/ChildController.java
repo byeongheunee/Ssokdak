@@ -1,9 +1,6 @@
 package com.ssafy.ssokdak.child.controller;
 
-import com.ssafy.ssokdak.child.dto.ChildCreateRequest;
-import com.ssafy.ssokdak.child.dto.ChildDetailResponse;
-import com.ssafy.ssokdak.child.dto.ChildResponse;
-import com.ssafy.ssokdak.child.dto.ChildUpdateRequest;
+import com.ssafy.ssokdak.child.dto.*;
 import com.ssafy.ssokdak.child.service.ChildService;
 import com.ssafy.ssokdak.global.jwt.JwtUtil;
 import lombok.RequiredArgsConstructor;
@@ -67,5 +64,16 @@ public class ChildController {
         childService.deleteChild(email, childId);
 
         return ResponseEntity.ok(Map.of("message", "자녀가 삭제되었습니다."));
+    }
+
+    @PostMapping("/{childId}/descriptions")
+    public ResponseEntity<Map<String, Object>> addDescription(@RequestHeader("Authorization") String token, @PathVariable Long childId, @RequestBody ChildDescriptionRequest request) {
+        String email = jwtUtil.getEmailFromToken(token);
+        Long descriptionId = childService.addDescription(email, childId, request.content());
+
+        return ResponseEntity.ok(Map.of(
+                "descriptionId", descriptionId,
+                "message", "성향이 등록되었습니다."
+        ));
     }
 }
