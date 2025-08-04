@@ -1,6 +1,7 @@
 package com.ssafy.ssokdak.child.service;
 
 import com.ssafy.ssokdak.child.dto.ChildCreateRequest;
+import com.ssafy.ssokdak.child.dto.ChildDetailResponse;
 import com.ssafy.ssokdak.child.dto.ChildResponse;
 import com.ssafy.ssokdak.child.entity.Child;
 import com.ssafy.ssokdak.child.repository.ChildRepository;
@@ -60,5 +61,29 @@ public class ChildService {
                         c.getDeviceStatus()
                 ))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ChildDetailResponse getChildDetail(String email, Long childId) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        Child child = childRepository.findById(childId)
+                .orElseThrow(() -> new CustomException(ErrorCode.INTERNAL_ERROR));
+
+        if (!child.getUser().equals(user)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+
+        return new ChildDetailResponse(
+                child.getChildId(),
+                child.getChildName(),
+                child.getBirth(),
+                child.getGender(),
+                child.getDeviceSerialNumber(),
+                child.getWakeWord(),
+                child.getDeviceStatus(),
+                child.getFirmwareVersion()
+        );
     }
 }

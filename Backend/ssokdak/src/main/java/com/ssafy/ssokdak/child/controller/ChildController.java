@@ -1,6 +1,7 @@
 package com.ssafy.ssokdak.child.controller;
 
 import com.ssafy.ssokdak.child.dto.ChildCreateRequest;
+import com.ssafy.ssokdak.child.dto.ChildDetailResponse;
 import com.ssafy.ssokdak.child.dto.ChildResponse;
 import com.ssafy.ssokdak.child.service.ChildService;
 import com.ssafy.ssokdak.global.jwt.JwtUtil;
@@ -41,5 +42,13 @@ public class ChildController {
         List<ChildResponse> children = childService.getChildren(email);
 
         return ResponseEntity.ok(children);
+    }
+
+    @GetMapping("/{childId}")
+    public ResponseEntity<ChildDetailResponse> getChildDetail(@RequestHeader("Authorization") String token, @PathVariable Long childId) {
+        String email = jwtUtil.getEmailFromToken(token);
+        ChildDetailResponse response = childService.getChildDetail(email, childId);
+
+        return ResponseEntity.ok(response);
     }
 }
