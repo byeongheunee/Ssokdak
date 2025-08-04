@@ -5,6 +5,8 @@ import com.ssafy.ssokdak.child.dto.ChildDetailResponse;
 import com.ssafy.ssokdak.child.dto.ChildResponse;
 import com.ssafy.ssokdak.child.dto.ChildUpdateRequest;
 import com.ssafy.ssokdak.child.entity.Child;
+import com.ssafy.ssokdak.child.entity.ChildDescription;
+import com.ssafy.ssokdak.child.repository.ChildDescriptionRepository;
 import com.ssafy.ssokdak.child.repository.ChildRepository;
 import com.ssafy.ssokdak.global.exception.CustomException;
 import com.ssafy.ssokdak.global.exception.ErrorCode;
@@ -23,6 +25,7 @@ public class ChildService {
 
     private final ChildRepository childRepository;
     private final UserRepository userRepository;
+    private final ChildDescriptionRepository childDescriptionRepository;
 
     @Transactional
     public Long createChild(String email, ChildCreateRequest request) {
@@ -43,6 +46,17 @@ public class ChildService {
                 .build();
 
         childRepository.save(child);
+
+        // ChildDescription 리스트 저장
+        if (request.descriptions() != null && !request.descriptions().isEmpty()) {
+            for (String content : request.descriptions()) {
+                ChildDescription description = ChildDescription.builder()
+                        .child(child)
+                        .content(content).build();
+                childDescriptionRepository.save(description);
+            }
+        }
+
         return child.getChildId();
     }
 
