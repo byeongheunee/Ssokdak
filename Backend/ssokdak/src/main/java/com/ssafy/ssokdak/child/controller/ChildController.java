@@ -84,4 +84,12 @@ public class ChildController {
 
         return ResponseEntity.ok(descriptions);
     }
+
+    @PutMapping("/descriptions/{descriptionId}")
+    public ResponseEntity<Map<String, String>> updateDescription(@RequestHeader("Authorization") String token, @PathVariable Long descriptionId, @RequestBody ChildDescriptionUpdateRequest request) {
+        String email = jwtUtil.getEmailFromToken(token);
+        childService.updateDescription(email, descriptionId, request.content());
+
+        return ResponseEntity.ok(Map.of("message", "성향이 수정되었습니다."));
+    }
 }

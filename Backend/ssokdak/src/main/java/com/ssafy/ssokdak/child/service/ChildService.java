@@ -24,11 +24,25 @@ public class ChildService {
     private final UserRepository userRepository;
     private final ChildDescriptionRepository childDescriptionRepository;
 
+    private User getUserByEmail(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+    }
+
+    private Child getChildById(Long childId) {
+        return childRepository.findById(childId)
+                .orElseThrow(() -> new CustomException(ErrorCode.CHILD_NOT_FOUND));
+    }
+
+    private void validateChildOwnership(User user, Child child) {
+        if (!child.getUser().equals(user)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
     @Transactional
     public Long createChild(String email, ChildCreateRequest request) {
-        // 보호자 검증
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+        User user = getUserByEmail(email);
 
         // 자녀 등록
         Child child = Child.builder()
@@ -59,8 +73,7 @@ public class ChildService {
 
     @Transactional(readOnly = true)
     public List<ChildResponse> getChildren(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+        User user = getUserByEmail(email);
 
         return childRepository.findByUser(user)
                 .stream()
@@ -77,15 +90,9 @@ public class ChildService {
 
     @Transactional(readOnly = true)
     public ChildDetailResponse getChildDetail(String email, Long childId) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
-
-        Child child = childRepository.findById(childId)
-                .orElseThrow(() -> new CustomException(ErrorCode.CHILD_NOT_FOUND));
-
-        if (!child.getUser().equals(user)) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED);
-        }
+        User user = getUserByEmail(email);
+        Child child = getChildById(childId);
+        validateChildOwnership(user, child);
 
         return new ChildDetailResponse(
                 child.getChildId(),
@@ -101,15 +108,9 @@ public class ChildService {
 
     @Transactional
     public void updateChild(String email, Long childId, ChildUpdateRequest request) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
-
-        Child child = childRepository.findById(childId)
-                .orElseThrow(() -> new CustomException(ErrorCode.CHILD_NOT_FOUND));
-
-        if (!child.getUser().equals(user)) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED);
-        }
+        User user = getUserByEmail(email);
+        Child child = getChildById(childId);
+        validateChildOwnership(user, child);
 
         // 정보 수정
         child.setChildName(request.childName());
@@ -121,30 +122,18 @@ public class ChildService {
 
     @Transactional
     public void deleteChild(String email, Long childId) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
-
-        Child child = childRepository.findById(childId)
-                .orElseThrow(() -> new CustomException(ErrorCode.CHILD_NOT_FOUND));
-
-        if (!child.getUser().equals(user)) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED);
-        }
+        User user = getUserByEmail(email);
+        Child child = getChildById(childId);
+        validateChildOwnership(user, child);
 
         childRepository.delete(child);
     }
 
     @Transactional
     public Long addDescription(String email, Long childId, String content) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
-
-        Child child = childRepository.findById(childId)
-                .orElseThrow(() -> new CustomException(ErrorCode.CHILD_NOT_FOUND));
-
-        if (!child.getUser().equals(user)) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED);
-        }
+        User user = getUserByEmail(email);
+        Child child = getChildById(childId);
+        validateChildOwnership(user, child);
 
         ChildDescription description = ChildDescription.builder()
                 .child(child)
@@ -157,15 +146,9 @@ public class ChildService {
 
     @Transactional(readOnly = true)
     public List<ChildDescriptionResponse> getDescriptions(String email, Long childId) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
-
-        Child child = childRepository.findById(childId)
-                .orElseThrow(() -> new CustomException(ErrorCode.CHILD_NOT_FOUND));
-
-        if (!child.getUser().equals(user)) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED);
-        }
+        User user = getUserByEmail(email);
+        Child child = getChildById(childId);
+        validateChildOwnership(user, child);
 
         return childDescriptionRepository.findByChild(child)
                 .stream()
@@ -173,5 +156,19 @@ public class ChildService {
                         desc.getDescriptionId(),
                         desc.getContent()
                 )).toList();
+    }
+
+    @Transactional
+    public void updateDescription(String email, Long descriptionId, String content) {
+        User user = getUserByEmail(email);
+
+        ChildDescription description = childDescriptionRepository.findById(descriptionId)
+                .orElseThrow(() -> new CustomException(ErrorCode.DESCRIPTION_NOT_FOUND));
+
+        if (!description.getChild().getUser().equals(user)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+
+        description.setContent(content);
     }
 }
