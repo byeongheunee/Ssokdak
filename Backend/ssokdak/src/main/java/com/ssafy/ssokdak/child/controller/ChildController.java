@@ -76,4 +76,12 @@ public class ChildController {
                 "message", "성향이 등록되었습니다."
         ));
     }
+
+    @GetMapping("/{childId}/descriptions")
+    public ResponseEntity<List<ChildDescriptionResponse>> getDescriptions (@RequestHeader("Authorization") String token, @PathVariable Long childId) {
+        String email = jwtUtil.getEmailFromToken(token);
+        List<ChildDescriptionResponse> descriptions = childService.getDescriptions(email, childId);
+
+        return ResponseEntity.ok(descriptions);
+    }
 }

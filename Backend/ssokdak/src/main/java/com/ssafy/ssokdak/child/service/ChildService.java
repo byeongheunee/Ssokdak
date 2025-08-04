@@ -1,9 +1,6 @@
 package com.ssafy.ssokdak.child.service;
 
-import com.ssafy.ssokdak.child.dto.ChildCreateRequest;
-import com.ssafy.ssokdak.child.dto.ChildDetailResponse;
-import com.ssafy.ssokdak.child.dto.ChildResponse;
-import com.ssafy.ssokdak.child.dto.ChildUpdateRequest;
+import com.ssafy.ssokdak.child.dto.*;
 import com.ssafy.ssokdak.child.entity.Child;
 import com.ssafy.ssokdak.child.entity.ChildDescription;
 import com.ssafy.ssokdak.child.repository.ChildDescriptionRepository;
@@ -156,5 +153,25 @@ public class ChildService {
 
         childDescriptionRepository.save(description);
         return description.getDescriptionId();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ChildDescriptionResponse> getDescriptions(String email, Long childId) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        Child child = childRepository.findById(childId)
+                .orElseThrow(() -> new CustomException(ErrorCode.CHILD_NOT_FOUND));
+
+        if (!child.getUser().equals(user)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+
+        return childDescriptionRepository.findByChild(child)
+                .stream()
+                .map(desc -> new ChildDescriptionResponse(
+                        desc.getDescriptionId(),
+                        desc.getContent()
+                )).toList();
     }
 }
