@@ -33,6 +33,7 @@ conda activate iot_chat
 ### 2. TTS 수정사항 반영
 XTTS 관련 버그로 인해, 아래 코드로 수정 필요: tts_setting.py
 
+### 3. main.py 내부 log 설정 변경 (info, debug, warning) - info: 모든 정보, debug : 코드 실행 과정만, warning : 경고만
 
 # 디렉토리 구조
 project/
