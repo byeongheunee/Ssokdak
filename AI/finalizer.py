@@ -1,50 +1,54 @@
 import json
+import logging
+from word_detector import load_word_list, detect_words_fuzzy
+from datetime import datetime
 
-def detect_danger_words(text, danger_words):
-    return [word for word in danger_words if word in text]
+# 단어 리스트는 처음 한 번만 로딩 (전역 캐시)
+danger_words = load_word_list("./wordlists/danger_words.txt") + load_word_list("./wordlists/curse_words.txt")
+target_words = load_word_list("./wordlists/target_words.txt")
 
-def finalize_conversation(llm, emotion_model, output_path="chat_logs/summary_emotion.json"):
-    """
-    - 전체 대화를 요약하고
-    - 유저 발화에 대해 감정 분석 및 위험 단어 탐지
-    - 결과 저장 및 요약 내용을 대화 시작 context에 이어붙임
-    """
-    # 1. 요약 생성
-    summary = llm.summarize_chat()
-    print(f"[📝 대화 요약]: {summary}")
-
-    # 2. 유저 발화만 추출
-    user_texts = [msg["text"] for msg in llm.chat_log if msg["role"] == "user"]
-    combined_user_text = " ".join(user_texts)
-
-    # 3. 감정 분석
-    label, score, emotions = emotion_model.analyze_text(combined_user_text)
-    print(f"[📌 감정 분석 결과] {label} ({score:.2f})")
-
-    # 4. 위험 단어 탐지
-    danger_words = [
-        "죽고", "자살", "때려", "죽여", "폭력", "피", "울어", "괴롭힘",
-        "욕했어", "욕", "화가", "짜증", "혼나", "맞았어", "무서워", "싫어졌어"
+def should_trigger_upload(scores, danger_keywords, threshold=0.9):
+    danger_emotions = {"공포", "놀람", "분노", "슬픔", "혐오"}
+    critical_emotions = [
+        (label, score) for label, score in scores
+        if label in danger_emotions and score >= threshold
     ]
-    danger_found = detect_danger_words(combined_user_text, danger_words)
-    if danger_found:
-        print(f"[🚨 위험 단어 감지됨]: {danger_found}")
+    logging.debug(f"감정 분석 결과: {label} ({score:.2f})")
+    logging.debug(f"위험어 감지: {danger_found}")
+    logging.debug(f"관심어 감지: {target_found}")
+    return len(critical_emotions) > 0 or len(danger_keywords) > 0, critical_emotions
 
-    # 5. 결과 저장
-    result = {
-        "summary": summary,
+def analyze_and_check(text, filename, emotion_model):
+    """
+    - STT 텍스트를 받아 감정/위험 분석
+    - 조건 충족 시 log_entry 반환, 그렇지 않으면 None 반환
+    """
+    # 1. 감정 분석
+    label, score, emotions = emotion_model.analyze_text(text)
+
+    # 2. 단어 유사도 탐지
+    danger_found = detect_words_fuzzy(text, danger_words)
+    target_found = detect_words_fuzzy(text, target_words)
+
+    # 3. 조건 판단
+    triggered, matched_emotions = should_trigger_upload(emotions, danger_found)
+
+    if not triggered:
+        logging.debug("위험 조건 불충족 → 로그 생략")
+        return None  # 기록할 필요 없음
+
+    # 4. log_entry 생성
+    log_entry = {
+        "timestamp": datetime.now().isoformat(),
+        "file": filename,
+        "text": text,
         "top_emotion": label,
-        "score": round(score, 2),
+        "top_score": round(score, 2),
         "emotion_scores": emotions,
-        "danger_keywords": danger_found
+        "matched_emotions": matched_emotions,
+        "danger_keywords": danger_found,
+        "target_keywords": target_found
     }
-    with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
 
-    print("✅ 최종 감정 분석 및 저장 완료")
-
-    # 6. 요약 내용으로 chat_log 초기화
-    llm.chat_log = [{
-        "role": "system",
-        "text": f"(이전 대화 요약): {summary}"
-    }]
+    logging.warning("🚨 위험 조건 만족 → 로그 엔트리 생성")
+    return log_entry

@@ -1,3 +1,5 @@
+### emotion_anlayzer
+import logging
 from optimum.onnxruntime import ORTModelForSequenceClassification
 from transformers import AutoTokenizer, pipeline
 
@@ -21,6 +23,7 @@ class EmotionAnalyzer:
             device=-1,
             return_all_scores=True
         )
+        logging.info("감정 분석 모델 로딩 완료")
 
     def analyze_text(self, text):
         results = self.classifier(text)[0]
@@ -34,6 +37,7 @@ class EmotionAnalyzer:
             score = r['score']
             scores.append((kor_label, score))
         top_label, top_score = max(scores, key=lambda x: x[1])
+        logging.debug(f"감정 분석 결과: {top_label} ({top_score:.2f})")
         return top_label, top_score, scores
 
     def analyze_conversations(self, conversations, speaker):
