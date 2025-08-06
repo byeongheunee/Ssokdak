@@ -7,16 +7,25 @@ from datetime import datetime
 danger_words = load_word_list("./wordlists/danger_words.txt") + load_word_list("./wordlists/curse_words.txt")
 target_words = load_word_list("./wordlists/target_words.txt")
 
-def should_trigger_upload(scores, danger_keywords, threshold=0.9):
+def should_trigger_upload(scores, danger_keywords, target_keywords, threshold=0.9):
     danger_emotions = {"공포", "놀람", "분노", "슬픔", "혐오"}
     critical_emotions = [
         (label, score) for label, score in scores
         if label in danger_emotions and score >= threshold
     ]
-    logging.debug(f"감정 분석 결과: {label} ({score:.2f})")
-    logging.debug(f"위험어 감지: {danger_found}")
-    logging.debug(f"관심어 감지: {target_found}")
-    return len(critical_emotions) > 0 or len(danger_keywords) > 0, critical_emotions
+
+    for label, score in scores:
+        logging.debug(f"감정 분석 결과: {label} ({score:.2f})")
+
+    logging.debug(f"위험어 감지: {danger_keywords}")
+    logging.debug(f"관심어 감지: {target_keywords}")
+
+    return (
+        len(critical_emotions) > 0
+        or len(danger_keywords) > 0
+        or len(target_keywords) > 0
+    ), critical_emotions
+
 
 def analyze_and_check(text, filename, emotion_model):
     """
@@ -31,7 +40,8 @@ def analyze_and_check(text, filename, emotion_model):
     target_found = detect_words_fuzzy(text, target_words)
 
     # 3. 조건 판단
-    triggered, matched_emotions = should_trigger_upload(emotions, danger_found)
+    triggered, matched_emotions = should_trigger_upload(emotions, danger_found, target_found)
+
 
     if not triggered:
         logging.debug("위험 조건 불충족 → 로그 생략")

@@ -21,9 +21,9 @@ os.environ["TRANSFORMERS_VERBOSITY"] = "error"
 logging.getLogger("transformers").setLevel(logging.ERROR)
 absl.logging.set_verbosity(absl.logging.ERROR)
 
-sys.stderr.flush()
-with open(os.devnull, 'w') as f:
-    os.dup2(f.fileno(), sys.stderr.fileno())
+# sys.stderr.flush()
+# with open(os.devnull, 'w') as f:
+#     os.dup2(f.fileno(), sys.stderr.fileno())
 # level을 바꾸면서 프린트 내용 양을 바꿀 수 있음
 logging.basicConfig(
     level=logging.INFO,  
