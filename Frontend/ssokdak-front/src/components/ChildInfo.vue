@@ -380,17 +380,8 @@ export default {
     },
     handlePageNavigation(pageName) {
       // 로그인 상태 페이지 네비게이션 처리
-      console.log('Navigate to page:', pageName)
-      if (pageName === 'main') {
-        // 메인페이지로 이동
-        console.log('메인페이지로 이동')
-      } else if (pageName === 'dashboard') {
-        // 대시보드로 이동
-        console.log('대시보드로 이동')
-      } else if (pageName === 'childInfo') {
-        // 아기 정보 페이지 (현재 페이지)
-        console.log('아기 정보 페이지 - 현재 페이지입니다')
-      }
+      console.log('ChildInfo에서 네비게이션 요청:', pageName)
+      this.$emit('navigateToPage', pageName)
     },
     handleLogin() {
       // 로그인 처리

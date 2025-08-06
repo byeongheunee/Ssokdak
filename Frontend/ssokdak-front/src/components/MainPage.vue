@@ -1,7 +1,7 @@
 <template>
   <div class="main-page">
     <!-- Header Component -->
-    <Header :isLoggedIn="false" @navigate="handleNavigation" @login="handleLogin" @signup="handleSignup" />
+    <Header :isLoggedIn="isLoggedIn" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
     
     <!-- Main Content 1 -->
     <div class="main-content">
@@ -267,6 +267,12 @@ export default {
   components: {
     Header
   },
+  props: {
+    isLoggedIn: {
+      type: Boolean,
+      default: false
+    }
+  },
   data() {
     return {
       currentTextIndex: -1, // 현재 강조된 텍스트 인덱스 (-1은 아무것도 강조되지 않음)
@@ -314,6 +320,11 @@ export default {
     handleSignup() {
       // 회원가입 페이지로 이동
       this.$emit('show-signup')
+    },
+    handlePageNavigation(pageName) {
+      // 로그인 후 페이지 네비게이션 처리
+      console.log('MainPage에서 네비게이션 이벤트 발생:', pageName)
+      this.$emit('navigateToPage', pageName)
     },
     scrollToPage(pageIndex) {
       if (pageIndex >= 0 && pageIndex < this.pages?.length) {
