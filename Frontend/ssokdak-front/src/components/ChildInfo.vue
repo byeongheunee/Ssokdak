@@ -20,7 +20,7 @@
         
         <!-- Message Text -->
         <div class="message-text">
-          아기 전사를 기다리고 있어요
+          아기 천사를 기다리고 있어요
         </div>
         
         <!-- Register Button -->
@@ -29,6 +29,141 @@
             등록하기
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Registration Modal -->
+    <div v-if="showModal" class="modal-overlay" @click="closeModal">
+      <div class="modal-container" @click.stop>
+        <!-- Close Button -->
+        <button class="modal-close-btn" @click="closeModal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M6 6L18 18M6 18L18 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <!-- Left Section - Profile -->
+        <div class="modal-left">
+          <div class="profile-section">
+            <h3 class="profile-title">Profile</h3>
+            
+            <!-- Profile Image -->
+            <div class="profile-image-container">
+              <div class="profile-image" @click="selectProfileImage">
+                <img v-if="profileImageUrl" :src="profileImageUrl" alt="Profile" />
+                <div v-else class="profile-placeholder">
+                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" fill="#ccc"/>
+                    <path d="M12 14C7.58172 14 4 17.5817 4 22H20C20 17.5817 16.4183 14 12 14Z" fill="#ccc"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- Name Input -->
+            <div class="input-group">
+              <label>이름</label>
+              <input v-model="childInfo.name" type="text" placeholder="아이 이름을 입력하세요" />
+            </div>
+
+            <!-- Age and Gender -->
+            <div class="age-gender-container">
+              <div class="input-group half">
+                <label>나이</label>
+                <input v-model="childInfo.age" type="number" placeholder="세" />
+              </div>
+              <div class="input-group half">
+                <label>성별</label>
+                <div class="gender-buttons">
+                  <button 
+                    :class="['gender-btn', { active: childInfo.gender === 'male' }]"
+                    @click="childInfo.gender = 'male'"
+                  >남</button>
+                  <button 
+                    :class="['gender-btn', { active: childInfo.gender === 'female' }]"
+                    @click="childInfo.gender = 'female'"
+                  >여</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Personality -->
+            <div class="input-group">
+              <label>성향</label>
+              <textarea v-model="childInfo.personality" placeholder="아이의 성향을 입력하세요"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Section - Additional Info -->
+        <div class="modal-right">
+          <div class="info-section">
+            <h3 class="section-title">인형 정보 등록</h3>
+
+                        <!-- Serial Number -->
+            <div class="input-group">
+              <div class="title-input-row">
+                <label class="field-title">시리얼 넘버</label>
+                <div class="serial-input-container">
+                  <input v-model="deviceInfo.serialNumber" type="text" placeholder="시리얼 넘버를 입력하세요" />
+                  <button class="lookup-btn">조회</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Calling Name -->
+            <div class="input-group">
+              <div class="title-input-row">
+                <label class="field-title">시동어</label>
+                <input v-model="deviceInfo.wakeWord" type="text" placeholder="시동어를 입력하세요" />
+              </div>
+              <p class="description aligned">아이가 인형에게 말을 걸 때 대화를 시작하도록 유도하는<br>'말 걸기 신호어'를 의미합니다.</p>
+            </div>
+
+            <!-- Detection Keywords -->
+            <div class="input-group">
+              <div class="title-input-row">
+                <label class="field-title">감지어</label>
+                <p class="description inline">감지어는 기본적으로 욕설, 폭력, 우울 등의 카테고리 내에서<br>'쏙닥' 연구팀이 설정한 위험 단어들이 포함되어 있습니다.</p>
+              </div>
+              
+              <div class="keywords-section aligned">
+                <label class="sub-label aligned">추가 감지어 등록</label>
+                <div class="keyword-input-container">
+                  <input v-model="newKeyword" type="text" placeholder="" />
+                  <button class="add-keyword-btn" @click="addKeyword">등록</button>
+                </div>
+                
+                <!-- Selected Keywords -->
+                <div class="selected-keywords">
+                  <span 
+                    v-for="(keyword, index) in selectedKeywords" 
+                    :key="index" 
+                    class="keyword-tag"
+                  >
+                    {{ keyword }}
+                    <button @click="removeKeyword(index)" class="remove-btn">×</button>
+                  </span>
+                </div>
+              </div>
+
+              <p class="keyword-description aligned">
+                감지어는 명사형으로 등록하면,<br>
+                AI가 형태소를 분석해 해당 단어의 다양한 활용형을 모두 감지할 수 있습니다.<br>
+                예) '울음' → '울어', '울었어', '울고' 등
+              </p>
+            </div>
+
+            <!-- Save Button -->
+            <div class="modal-actions">
+              <button class="save-button" @click="saveChildInfo">
+                저장
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hidden file input -->
+        <input ref="fileInput" type="file" @change="handleFileSelect" accept="image/*" style="display: none" />
       </div>
     </div>
   </div>
@@ -46,7 +181,29 @@ export default {
     return {
       // 향후 아기 정보 상태 관리를 위한 데이터
       hasChildInfo: false,
-      childrenList: []
+      childrenList: [],
+      
+      // 모달 관련 데이터
+      showModal: false,
+      profileImageUrl: '',
+      
+      // 아기 정보 폼 데이터
+      childInfo: {
+        name: '',
+        age: '',
+        gender: '',
+        personality: ''
+      },
+      
+      // 디바이스 정보 폼 데이터
+      deviceInfo: {
+        serialNumber: '',
+        wakeWord: ''
+      },
+      
+      // 관심어 관련 데이터
+      newKeyword: '',
+      selectedKeywords: ['엄마', '아빠', '밥', '엄마']
     }
   },
   methods: {
@@ -77,9 +234,69 @@ export default {
       console.log('Signup clicked')
     },
     handleRegister() {
-      // 아기 등록 버튼 클릭 시 처리
+      // 아기 등록 버튼 클릭 시 모달 열기
       console.log('아기 등록하기 버튼 클릭')
-      // 향후 아기 등록 페이지로 이동하는 로직 추가
+      this.showModal = true
+    },
+    closeModal() {
+      // 모달 닫기
+      this.showModal = false
+      this.resetForm()
+    },
+    resetForm() {
+      // 폼 데이터 초기화
+      this.childInfo = {
+        name: '',
+        age: '',
+        gender: '',
+        personality: ''
+      }
+      this.deviceInfo = {
+        serialNumber: '',
+        wakeWord: ''
+      }
+      this.profileImageUrl = ''
+      this.newKeyword = ''
+      this.selectedKeywords = ['엄마', '아빠', '밥', '엄마']
+    },
+    selectProfileImage() {
+      // 프로필 이미지 선택
+      this.$refs.fileInput.click()
+    },
+    handleFileSelect(event) {
+      // 파일 선택 처리
+      const file = event.target.files[0]
+      if (file) {
+        const reader = new FileReader()
+        reader.onload = (e) => {
+          this.profileImageUrl = e.target.result
+        }
+        reader.readAsDataURL(file)
+      }
+    },
+    addKeyword() {
+      // 관심어 추가
+      if (this.newKeyword.trim() && !this.selectedKeywords.includes(this.newKeyword.trim())) {
+        this.selectedKeywords.push(this.newKeyword.trim())
+        this.newKeyword = ''
+      }
+    },
+    removeKeyword(index) {
+      // 관심어 제거
+      this.selectedKeywords.splice(index, 1)
+    },
+    saveChildInfo() {
+      // 아기 정보 저장
+      console.log('아기 정보 저장:', {
+        ...this.childInfo,
+        ...this.deviceInfo,
+        profileImage: this.profileImageUrl,
+        keywords: this.selectedKeywords
+      })
+      
+      // 여기에 실제 저장 로직 추가
+      alert('아기 정보가 저장되었습니다!')
+      this.closeModal()
     }
   }
 }
@@ -88,39 +305,45 @@ export default {
 <style scoped>
 /* Page Container */
 .child-info-page {
-  width: 100%;
+  width: 100vw;
   min-height: 100vh;
   background-color: #FEF7F5;
-  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Pretendard';
+  position: fixed;
+  top: 0;
+  left: 0;
+  overflow-y: auto;
 }
 
 /* Main Container */
 .main-container {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 60px 20px;
+  padding: 100px 20px 40px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  min-height: calc(100vh - 100px);
+  justify-content: center;
 }
 
 /* Page Title */
 .page-title {
   text-align: center;
-  margin-bottom: 80px;
+  margin-bottom: 20px;
 }
 
 .page-title h1 {
-  font-size: 48px;
+  font-size: 32px;
   font-weight: 700;
   color: #07294E;
-  margin: 0 0 20px 0;
+  margin: 0 0 8px 0;
   line-height: 1.2;
 }
 
 .title-underline {
-  width: 460px;
-  height: 4px;
+  width: 300px;
+  height: 2px;
   background-color: #07294E;
   margin: 0 auto;
 }
@@ -129,34 +352,34 @@ export default {
 .content-section {
   background-color: #FFFEF5;
   border-radius: 24px;
-  padding: 80px 60px;
+  padding: 40px 60px;
   box-shadow: 0 8px 32px rgba(7, 41, 78, 0.08);
   display: flex;
   flex-direction: column;
   align-items: center;
-  max-width: 800px;
+  max-width: 1200px;
   width: 100%;
   margin: 0 auto;
 }
 
 /* Angel Image */
 .angel-image-container {
-  margin-bottom: 40px;
+  margin-bottom: 0px;
 }
 
 .angel-image {
-  width: 280px;
+  width: 200px;
   height: auto;
   object-fit: contain;
 }
 
 /* Message Text */
 .message-text {
-  font-size: 28px;
+  font-size: 20px;
   font-weight: 500;
   color: #8B8B8B;
   text-align: center;
-  margin-bottom: 60px;
+  margin-bottom: 20px;
   line-height: 1.4;
 }
 
@@ -171,9 +394,9 @@ export default {
 .register-button {
   background-color: #07294E;
   color: white;
-  font-size: 20px;
-  font-weight: 600;
-  padding: 16px 48px;
+  font-size: 16px;
+  font-weight: 500;
+  padding: 12px 48px;
   border: none;
   border-radius: 12px;
   cursor: pointer;
@@ -195,20 +418,25 @@ export default {
 /* Responsive Design */
 @media (max-width: 768px) {
   .main-container {
-    padding: 40px 20px;
+    padding: 80px 20px 30px 20px;
+    min-height: calc(100vh - 80px);
+  }
+  
+  .page-title {
+    margin-bottom: 15px;
   }
   
   .page-title h1 {
-    font-size: 36px;
+    font-size: 32px;
   }
   
   .title-underline {
-    width: 320px;
+    width: 280px;
   }
   
   .content-section {
-    padding: 60px 40px;
-    margin: 0 20px;
+    padding: 40px 30px;
+    margin: 0 10px;
   }
   
   .angel-image {
@@ -216,40 +444,551 @@ export default {
   }
   
   .message-text {
-    font-size: 24px;
-    margin-bottom: 40px;
+    font-size: 22px;
+    margin-bottom: 30px;
   }
   
   .register-button {
     font-size: 18px;
-    padding: 14px 40px;
+    padding: 10px 40px;
   }
 }
 
 @media (max-width: 480px) {
+  .main-container {
+    padding: 70px 15px 25px 15px;
+    min-height: calc(100vh - 70px);
+  }
+  
+  .page-title {
+    margin-bottom: 10px;
+  }
+  
   .page-title h1 {
-    font-size: 28px;
+    font-size: 26px;
   }
   
   .title-underline {
-    width: 240px;
+    width: 220px;
   }
   
   .content-section {
-    padding: 40px 20px;
+    padding: 30px 20px;
+    margin: 0 5px;
   }
   
   .angel-image {
-    width: 160px;
+    width: 140px;
   }
   
   .message-text {
-    font-size: 20px;
+    font-size: 18px;
+    margin-bottom: 25px;
   }
   
   .register-button {
     font-size: 16px;
-    padding: 12px 32px;
+    padding: 8px 32px;
+  }
+}
+
+/* Modal Styles */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+  backdrop-filter: blur(4px);
+}
+
+.modal-container {
+  background: #FFFFFF;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  display: flex;
+  max-width: 1000px;
+  width: 90%;
+  max-height: 90vh;
+  overflow: hidden;
+  position: relative;
+}
+
+.modal-close-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: none;
+  border: none;
+  width: 80px;
+  height: 80px;
+  padding: 0px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #07294E;
+  transition: all 0.3s ease;
+  z-index: 10;
+}
+
+.modal-close-btn:hover {
+  background-color: #f5f5f5;
+  color: #333;
+}
+
+.modal-close-btn:active {
+  transform: scale(0.95);
+}
+
+/* Left Section - Profile */
+.modal-left {
+  background: #FEECE9;
+  padding: 40px;
+  width: 350px;
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #07294E;
+  margin-bottom: 30px;
+  text-align: center;
+}
+
+.profile-image-container {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 30px;
+}
+
+.profile-image {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+  border: 4px solid #FFFFFF;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s ease;
+}
+
+.profile-image:hover {
+  transform: scale(1.05);
+}
+
+.profile-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-placeholder {
+  width: 100%;
+  height: 100%;
+  background: #F5F5F5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.input-group {
+  margin-bottom: 16px;
+}
+
+.input-group.half {
+  flex: 1;
+}
+
+.input-group.horizontal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input-group.horizontal label {
+  flex-shrink: 0;
+  min-width: 100px;
+  margin-bottom: 0;
+  text-align: left;
+}
+
+.horizontal-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.horizontal-input label {
+  flex-shrink: 0;
+  min-width: 100px;
+  margin-bottom: 0;
+  text-align: left;
+}
+
+.horizontal-input input {
+  flex: 1;
+}
+
+.input-description {
+  margin-left: 100px;
+  margin-top: 8px;
+}
+
+.input-description .description {
+  margin-bottom: 0;
+}
+
+.input-group label {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 10px;
+  text-align: left;
+}
+
+.input-group input,
+.input-group textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid #E5E5E5;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  transition: border-color 0.3s ease;
+  box-sizing: border-box;
+  height: 40px;
+}
+
+.input-group input:focus,
+.input-group textarea:focus {
+  outline: none;
+  border-color: #07294E;
+}
+
+.input-group input::placeholder,
+.input-group textarea::placeholder {
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #999;
+}
+
+.input-group textarea {
+  height: 80px;
+  resize: vertical;
+}
+
+.age-gender-container {
+  display: flex;
+  gap: 15px;
+}
+
+.gender-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.gender-btn {
+  flex: 1;
+  padding: 10px;
+  border: 2px solid #E5E5E5;
+  border-radius: 8px;
+  background: white;
+  color: #666;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.gender-btn.active {
+  border-color: #07294E;
+  background: #07294E;
+  color: white;
+}
+
+/* Right Section - Additional Info */
+.modal-right {
+  padding: 40px 0px 20px 0px;
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.info-section {
+  width: 100%;
+  max-width: 500px;
+  display: flex;
+  flex-direction: column;
+}
+
+.section-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #07294E;
+  margin-bottom: 25px;
+  text-align: left;
+}
+
+.description {
+  font-size: 12px;
+  color: #666;
+  line-height: 1.4;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.description.inline {
+  text-align: left;
+  margin-bottom: 0;
+  flex: 1;
+}
+
+.description.aligned {
+  margin-left: 115px;
+  text-align: left;
+  margin-bottom: 12px;
+}
+
+.title-input-row {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 8px;
+}
+
+.field-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+  min-width: 100px;
+  flex-shrink: 0;
+  text-align: left;
+  margin: 0;
+}
+
+.title-input-row input {
+  flex: 1;
+}
+
+.title-input-row .description {
+  flex: 1;
+  margin: 0;
+}
+
+.serial-input-container {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: 1;
+}
+
+.serial-input-container input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 2px solid #E5E5E5;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  height: 40px;
+  box-sizing: border-box;
+}
+
+.serial-input-container input::placeholder {
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #999;
+}
+
+.lookup-btn {
+  background: #E8F4FF;
+  color: #07294E;
+  border: 1px solid #E5E5E5;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+  height: 40px;
+  box-sizing: border-box;
+}
+
+.lookup-btn:hover {
+  background: #D4EDFF;
+  border-color: #07294E;
+}
+
+.keywords-section {
+  margin: 15px 0;
+}
+
+.keywords-section.aligned {
+  margin-left: 115px;
+}
+
+.sub-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+  display: block;
+  text-align: left;
+}
+
+.sub-label.aligned {
+  margin-left: 0;
+}
+
+.keyword-input-container {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.keyword-input-container input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 2px solid #E5E5E5;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  height: 40px;
+  box-sizing: border-box;
+}
+
+.keyword-input-container input::placeholder {
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #999;
+}
+
+.add-keyword-btn {
+  background: #07294E;
+  color: white;
+  padding: 0 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+  height: 40px;
+  box-sizing: border-box;
+}
+
+.add-keyword-btn:hover {
+  background: #0A3B6B;
+}
+
+.selected-keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 15px;
+  justify-content: flex-start;
+}
+
+.keyword-tag {
+  background: #FFE8E1;
+  color: #07294E;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.remove-btn {
+  background: none;
+  border: none;
+  color: #999;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.remove-btn:hover {
+  background: #ddd;
+  color: #666;
+}
+
+.keyword-description {
+  font-size: 11px;
+  color: #999;
+  line-height: 1.4;
+  margin-top: 8px;
+  text-align: left;
+}
+
+.keyword-description.aligned {
+  margin-left: 115px;
+  margin-top: 12px;
+}
+
+.modal-actions {
+  margin-top: 30px;
+  display: flex;
+  justify-content: center;
+}
+
+.save-button {
+  background: #07294E;
+  color: white;
+  padding: 14px 40px;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 16px rgba(7, 41, 78, 0.2);
+}
+
+.save-button:hover {
+  background: #0A3B6B;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(7, 41, 78, 0.3);
+}
+
+/* Responsive Modal */
+@media (max-width: 768px) {
+  .modal-container {
+    flex-direction: column;
+    width: 95%;
+    max-height: 95vh;
+  }
+  
+  .modal-left {
+    width: 100%;
+    padding: 30px 20px;
+  }
+  
+  .modal-right {
+    padding: 30px 20px;
+  }
+  
+  .age-gender-container {
+    flex-direction: column;
+    gap: 10px;
   }
 }
 </style>
