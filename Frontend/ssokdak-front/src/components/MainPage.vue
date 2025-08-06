@@ -547,16 +547,16 @@ export default {
 <style scoped>
 .main-page {
   background-color: #ffffff;
-  height: 100vh;
-  width: 100vw;
-  max-width: 100vw;
-  min-width: 100vw;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
   padding: 0;
   overflow: hidden;
-  position: relative;
-  top: 0;
-  left: 0;
 }
 
 .main-content {
@@ -566,6 +566,7 @@ export default {
   width: 100vw;
   max-width: 100vw;
   height: 100vh;
+  box-sizing: border-box;
   gap: 60px;
   margin: 0;
   padding: 0 8vw;

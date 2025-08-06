@@ -113,6 +113,7 @@ export default {
   width: 100vw;
   display: flex;
   flex-direction: column;
+  background-color: #ffffff;
 }
 
  .login-content {
