@@ -3,6 +3,8 @@ package com.ssafy.ssokdak.child.controller;
 import com.ssafy.ssokdak.child.dto.*;
 import com.ssafy.ssokdak.child.service.ChildService;
 import com.ssafy.ssokdak.global.jwt.JwtUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -10,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+@Tag(name = "자녀 관리", description = "자녀 등록, 수정, 삭제, 성향/감지어 관리 API")
 @RestController
 @RequestMapping("api/children")
 @RequiredArgsConstructor
@@ -18,6 +21,7 @@ public class ChildController {
     private final ChildService childService;
     private final JwtUtil jwtUtil;
 
+    @Operation(summary = "자녀 등록", description = "보호자가 새로운 자녀를 등록합니다.")
     @PostMapping
     public ResponseEntity<Map<String, Object>> createChild(@RequestHeader("Authorization") String token, @RequestBody ChildCreateRequest request) {
 
@@ -33,6 +37,7 @@ public class ChildController {
         ));
     }
 
+    @Operation(summary = "자녀 목록 조회", description = "보호자 계정에 등록된 모든 자녀를 조회합니다.")
     @GetMapping
     public ResponseEntity<List<ChildResponse>> getChildren(@RequestHeader("Authorization") String token) {
 
@@ -42,6 +47,7 @@ public class ChildController {
         return ResponseEntity.ok(children);
     }
 
+    @Operation(summary = "자녀 상세 조회", description = "특정 자녀의 상세 정보를 조회합니다.")
     @GetMapping("/{childId}")
     public ResponseEntity<ChildDetailResponse> getChildDetail(@RequestHeader("Authorization") String token, @PathVariable Long childId) {
         String email = jwtUtil.getEmailFromToken(token);
@@ -50,6 +56,7 @@ public class ChildController {
         return ResponseEntity.ok(response);
     }
 
+    @Operation(summary = "자녀 정보 수정", description = "특정 자녀의 정보를 수정합니다.")
     @PutMapping("/{childId}")
     public ResponseEntity<Map<String, String>> updateChild (@RequestHeader("Authorization") String token, @PathVariable Long childId,  @RequestBody ChildUpdateRequest request) {
         String email = jwtUtil.getEmailFromToken(token);
@@ -58,6 +65,7 @@ public class ChildController {
         return ResponseEntity.ok(Map.of("message", "자녀 정보가 수정되었습니다."));
     }
 
+    @Operation(summary = "자녀 삭제", description = "특정 자녀를 삭제합니다.")
     @DeleteMapping("/{childId}")
     public ResponseEntity<Map<String, String>> deleteChild(@RequestHeader("Authorization") String token, @PathVariable Long childId) {
         String email = jwtUtil.getEmailFromToken(token);
@@ -66,6 +74,7 @@ public class ChildController {
         return ResponseEntity.ok(Map.of("message", "자녀가 삭제되었습니다."));
     }
 
+    @Operation(summary = "자녀 성향 등록", description = "특정 자녀에 대한 성향을 추가로 등록합니다.")
     @PostMapping("/{childId}/descriptions")
     public ResponseEntity<Map<String, Object>> addDescription(@RequestHeader("Authorization") String token, @PathVariable Long childId, @RequestBody ChildDescriptionRequest request) {
         String email = jwtUtil.getEmailFromToken(token);
@@ -77,6 +86,7 @@ public class ChildController {
         ));
     }
 
+    @Operation(summary = "자녀 성향 조회", description = "특정 자녀의 성향 목록을 조회합니다.")
     @GetMapping("/{childId}/descriptions")
     public ResponseEntity<List<ChildDescriptionResponse>> getDescriptions (@RequestHeader("Authorization") String token, @PathVariable Long childId) {
         String email = jwtUtil.getEmailFromToken(token);
@@ -85,6 +95,7 @@ public class ChildController {
         return ResponseEntity.ok(descriptions);
     }
 
+    @Operation(summary = "자녀 성향 수정", description = "특정 자녀의 성향을 수정합니다.")
     @PutMapping("/descriptions/{descriptionId}")
     public ResponseEntity<Map<String, String>> updateDescription(@RequestHeader("Authorization") String token, @PathVariable Long descriptionId, @RequestBody ChildDescriptionUpdateRequest request) {
         String email = jwtUtil.getEmailFromToken(token);
@@ -94,6 +105,7 @@ public class ChildController {
     }
 
     // 감지어 등록
+    @Operation(summary = "감지어 등록", description = "특정 자녀에 대한 감지어를 등록합니다.")
     @PostMapping("/{childId}/detect-words")
     public ResponseEntity<Map<String, Object>> addDetectword(@RequestHeader("Authorization") String token, @PathVariable Long childId, @RequestBody DetectWordRequest request) {
         String email = jwtUtil.getEmailFromToken(token);
@@ -106,6 +118,7 @@ public class ChildController {
     }
 
     // 감지어 목록 조회
+    @Operation(summary = "감지어 목록 조회", description = "특정 자녀에 등록된 감지어 목록을 조회합니다.")
     @GetMapping("/{childId}/detect-words")
     public ResponseEntity<List<DetectWordResponse>> getDetectWords(@RequestHeader("Authorization") String token,  @PathVariable Long childId) {
         String email = jwtUtil.getEmailFromToken(token);
@@ -114,6 +127,7 @@ public class ChildController {
         return ResponseEntity.ok(detectWords);
     }
 
+    @Operation(summary = "감지어 삭제", description = "특정 자녀의 감지어를 삭제합니다.")
     @DeleteMapping("/detect-words/{detectWordId}")
     public ResponseEntity<Map<String, String>> deleteDetectWord(@RequestHeader("Authorization") String token, @PathVariable Long detectWordId) {
         String email = jwtUtil.getEmailFromToken(token);
