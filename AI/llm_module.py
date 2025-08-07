@@ -9,8 +9,8 @@ import logging
 KST = timezone(timedelta(hours=9))
 
 class LLMChat:
-    def __init__(self, model_path, base_path, info_path, max_tokens=2048):
-        self.llm = Llama(model_path=model_path, n_ctx=max_tokens, n_gpu_layers=30, verbose=False)
+    def __init__(self, model_path, base_path, info_path, max_tokens=80):
+        self.llm = Llama(model_path=model_path, n_ctx=max_tokens, n_gpu_layers=0, verbose=False)
         self.max_tokens = max_tokens
         self.chat_log = []
 
