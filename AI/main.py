@@ -12,6 +12,9 @@ import warnings
 import logging
 import sys
 import absl.logging
+import gc
+import torch
+
 
 # 불필요한 외부 경고 제거
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -87,12 +90,12 @@ def main():
     llm.reset()
 
     emotion_analyzer = EmotionAnalyzer(model_dir="./emotion_model")
+    
     tts = XTTSGenerator(model_dir="./tts_model", speaker_wav="IU.wav")
-
     critical_segments = []
     processed_files = set()
     last_active_time = time.time()
-
+    
     while True:
         audio_files, folder_path = get_sorted_audio_files("data")
         new_files = [f for f in audio_files if f not in processed_files]
@@ -105,6 +108,9 @@ def main():
                 try:
                     _, user_text = stt.run(audio_path)
                     logging.info(f"[🗣️ STT 결과]: {user_text}")
+                    torch.cuda.empty_cache()
+                    gc.collect()
+
                 except Exception as e:
                     logging.info(f"❌ STT 실패: {e}")
                     continue
@@ -120,12 +126,17 @@ def main():
 
                 response = llm.generate_response(user_text)
                 logging.info(f"[🤖 응답]: {response}")
+                torch.cuda.empty_cache()
+                gc.collect()
+                
                 processed_files.add(fname)
 
                 append_to_history(llm.chat_log[-2:], history_path)
                 last_active_time = time.time()
 
                 log_entry = analyze_and_check(user_text, fname, emotion_analyzer)
+                torch.cuda.empty_cache()
+                gc.collect()
                 if log_entry:
                     logging.warning("🚨 감정/위험 감지됨 → 기록")
                     critical_segments.append(log_entry)
@@ -136,6 +147,8 @@ def main():
                 tts_text = extract_bot_response(response)
                 tts_path = tts.synthesize(tts_text)
                 logging.info(f"🔊 TTS 생성 완료 → {tts_path}")
+                torch.cuda.empty_cache()
+                gc.collect()
 
                 if is_terminate_command(user_text):
                     logging.info("🛑 종료 트리거 감지됨 → 종료")
@@ -153,7 +166,9 @@ def main():
         session_path = os.path.join(save_dir, session_filename)
         llm.save_chat(session_path)
         logging.info(f"💾 대화 세션 저장 완료: {session_path}")
-
+        torch.cuda.empty_cache()
+        gc.collect()
+        
     if critical_segments:
         critical_path = os.path.join(save_dir, f"critical_segments_{today}_{start_time_str}.json")
         with open(critical_path, "w", encoding="utf-8") as f:

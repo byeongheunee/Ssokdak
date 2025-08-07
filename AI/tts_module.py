@@ -32,6 +32,8 @@ class XTTSGenerator:
             self.config,
             checkpoint_path=self.checkpoint_path,
             vocab_path=self.vocab_path,
+            checkpoint_dir=self.model_dir,
+            speaker_file_path=None,
             use_deepspeed=False
         )
         self.model.to(self.device)
