@@ -12,11 +12,16 @@ import com.ssafy.ssokdak.global.exception.ErrorCode;
 import com.ssafy.ssokdak.login.entity.User;
 import com.ssafy.ssokdak.login.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -47,26 +52,64 @@ public class ChildService {
     public Long createChild(String email, ChildCreateRequest request) {
         User user = getUserByEmail(email);
 
-        // 자녀 등록
+        // 1. 자녀 엔티티 먼저 생성 (ID 필요하므로 임시 저장)
         Child child = Child.builder()
                 .user(user)
-                .childName(request.childName())
-                .birth(request.birth())
-                .gender(request.gender())
-                .deviceSerialNumber(request.deviceSerialNumber())
-                .wakeWord(request.wakeWord())
+                .childName(request.getChildName())
+                .birth(request.getBirth())
+                .gender(request.getGender())
+                .deviceSerialNumber(request.getDeviceSerialNumber())
+                .wakeWord(request.getWakeWord())
                 .deviceStatus("ON")
                 .firmwareVersion("v1")
                 .build();
 
-        childRepository.save(child);
+        // 2. 이미지 저장 처리
+        MultipartFile file = request.getFile();
+        String profileImagePath;
 
-        // ChildDescription 리스트 저장
-        if (request.descriptions() != null && !request.descriptions().isEmpty()) {
-            for (String content : request.descriptions()) {
+        if (file != null && !file.isEmpty()) {
+            try {
+                // 먼저 ID 확보를 위해 자녀 임시 저장
+                childRepository.save(child); // 반드시 먼저 save()
+
+                // 디렉토리 및 파일명 설정
+                String directoryPath = "/app/images/child/";
+                String filename = child.getChildId() + ".jpg";
+
+                // 디렉토리 없으면 생성
+                File dir = new File(directoryPath);
+                if (!dir.exists()) {
+                    boolean created = dir.mkdirs();
+                    log.info("디렉토리 생성됨: {}", created);
+                }
+
+                // 파일 저장 경로
+                File dest = new File(directoryPath + filename);
+                file.transferTo(dest); // 여기서 파일 저장
+
+                // 이미지 경로 등록
+                profileImagePath = "/images/child/" + filename;
+
+            } catch (IOException e) {
+                log.error("파일 저장 중 오류 발생", e);
+                throw new CustomException(ErrorCode.INTERNAL_ERROR);
+            }
+        } else {
+            profileImagePath = "/images/child/default.jpg";
+        }
+
+        // 3. 자녀 객체에 이미지 경로 저장 후 다시 저장
+        child.updateProfileImagePath(profileImagePath);
+        childRepository.save(child); // 두 번째 save (업데이트)
+
+        // 4. 자녀 성향 등록
+        if (request.getDescriptions() != null && !request.getDescriptions().isEmpty()) {
+            for (String content : request.getDescriptions()) {
                 ChildDescription description = ChildDescription.builder()
                         .child(child)
-                        .content(content).build();
+                        .content(content)
+                        .build();
                 childDescriptionRepository.save(description);
             }
         }
@@ -86,7 +129,8 @@ public class ChildService {
                         c.getBirth(),
                         c.getGender(),
                         c.getWakeWord(),
-                        c.getDeviceStatus()
+                        c.getDeviceStatus(),
+                        "/api/children/" + c.getChildId() + "/profile-image"  // ✅ API 경로로 반환
                 ))
                 .toList();
     }
@@ -105,7 +149,8 @@ public class ChildService {
                 child.getDeviceSerialNumber(),
                 child.getWakeWord(),
                 child.getDeviceStatus(),
-                child.getFirmwareVersion()
+                child.getFirmwareVersion(),
+                "/api/children/" + child.getChildId() + "/profile-image"
         );
     }
 
@@ -214,5 +259,13 @@ public class ChildService {
         }
 
         detectWordRepository.delete(detectWord);
+    }
+
+    @Transactional(readOnly = true)
+    public Child getChildByIdAndUserEmail(String email, Long childId) {
+        User user = getUserByEmail(email);
+        Child child = getChildById(childId);
+        validateChildOwnership(user, child);
+        return child;
     }
 }

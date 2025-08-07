@@ -8,5 +8,6 @@ public record ChildResponse(
         LocalDate birth,
         String gender,
         String wakeWord,
-        String deviceStatus
+        String deviceStatus,
+        String profileImagePath
 ) {}

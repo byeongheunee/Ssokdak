@@ -48,4 +48,11 @@ public class Child {
     @Column(length = 20)
     private String firmwareVersion;
 
+    @Column(length = 255)
+    private String profileImagePath;
+
+    public void updateProfileImagePath(String path) {
+        this.profileImagePath = path;
+    }
+
 }

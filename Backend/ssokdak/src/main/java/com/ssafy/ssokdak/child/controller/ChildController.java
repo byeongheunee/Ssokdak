@@ -1,14 +1,22 @@
 package com.ssafy.ssokdak.child.controller;
 
 import com.ssafy.ssokdak.child.dto.*;
+import com.ssafy.ssokdak.child.entity.Child;
 import com.ssafy.ssokdak.child.service.ChildService;
+import com.ssafy.ssokdak.global.exception.CustomException;
+import com.ssafy.ssokdak.global.exception.ErrorCode;
 import com.ssafy.ssokdak.global.jwt.JwtUtil;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.MalformedURLException;
 import java.util.List;
 import java.util.Map;
 
@@ -23,7 +31,7 @@ public class ChildController {
 
     @Operation(summary = "자녀 등록", description = "보호자가 새로운 자녀를 등록합니다.")
     @PostMapping
-    public ResponseEntity<Map<String, Object>> createChild(@RequestHeader("Authorization") String token, @RequestBody ChildCreateRequest request) {
+    public ResponseEntity<Map<String, Object>> createChild(@RequestHeader("Authorization") String token, @ModelAttribute ChildCreateRequest request) {
 
         // 1. JWT 토큰에서 보호자 이메일 추출
         String email = jwtUtil.getEmailFromToken(token);
@@ -135,4 +143,37 @@ public class ChildController {
 
         return ResponseEntity.ok(Map.of("message", "감지어가 삭제되었습니다."));
     }
+
+    @Operation(
+            summary = "자녀 프로필 이미지 조회",
+            description = "자녀 ID를 통해 보호자의 자녀인지 확인한 후 프로필 이미지를 반환합니다. 인증 필요."
+    )
+    @Parameter(name = "Authorization", description = "Bearer 토큰", required = true)
+    @GetMapping("/{childId}/profile-image")
+    public ResponseEntity<Resource> getChildProfileImage(
+            @RequestHeader("Authorization") String token,
+            @PathVariable Long childId) throws MalformedURLException {
+
+        String email = jwtUtil.getEmailFromToken(token);
+
+        // 자녀 소유 검증 + 엔티티 조회
+        Child child = childService.getChildByIdAndUserEmail(email, childId);
+
+        // 이미지 경로 결정
+        String imagePath = child.getProfileImagePath() != null
+                ? child.getProfileImagePath()
+                : "/images/child/default.jpg";
+
+        String fullPath = "/app" + imagePath; // Docker 내부 절대 경로
+        Resource resource = new UrlResource("file:" + fullPath);
+
+        if (!resource.exists()) {
+            throw new CustomException(ErrorCode.IMAGE_NOT_FOUND);
+        }
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_JPEG)
+                .body(resource);
+    }
+
 }
