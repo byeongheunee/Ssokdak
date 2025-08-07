@@ -91,28 +91,26 @@ export default {
         handleNavigation(pageIndex) {
             // 비로그인 상태 네비게이션 처리
             console.log('Navigate to page:', pageIndex)
+            // 부모 컴포넌트(App.vue)로 네비게이션 이벤트 전달
+            this.$emit('navigate', pageIndex)
         },
         handlePageNavigation(pageName) {
             // 로그인 상태 페이지 네비게이션 처리
             console.log('Navigate to page:', pageName)
-            if (pageName === 'main') {
-                // 메인 페이지로 이동
-                console.log('메인페이지로 이동')
-            } else if (pageName === 'dashboard') {
-                // 대시보드로 이동
-                console.log('대시보드로 이동')
-            } else if (pageName === 'settings') {
-                // 설정 페이지 (현재 페이지)
-                console.log('설정 페이지 - 현재 페이지입니다.')
-            }
+            // 부모 컴포넌트(App.vue)로 네비게이션 이벤트 전달
+            this.$emit('navigateToPage', pageName)
         },
         handleLogin() {
             // 로그인 처리
             console.log('Login clicked')
+            // 부모 컴포넌트(App.vue)로 로그인 이벤트 전달
+            this.$emit('login')
         },
         handleSignup() {
             // 회원가입 처리
             console.log('Signup clicked')
+            // 부모 컴포넌트(App.vue)로 회원가입 이벤트 전달
+            this.$emit('signup')
         }
     }
 }

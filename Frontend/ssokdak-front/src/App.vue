@@ -67,6 +67,24 @@ const handlePageNavigation = (pageName) => {
     showSettingsPage()
   }
 }
+
+// 비로그인 상태 네비게이션 처리
+const handleNavigation = (pageIndex) => {
+  console.log('비로그인 네비게이션 요청:', pageIndex)
+  // 필요에 따라 비로그인 상태에서의 네비게이션 처리
+}
+
+// 로그인 처리
+const handleLogin = () => {
+  console.log('로그인 요청')
+  showLoginPage()
+}
+
+// 회원가입 처리
+const handleSignup = () => {
+  console.log('회원가입 요청')
+  showSignupPage()
+}
 </script>
 
 <template>
@@ -105,6 +123,9 @@ const handlePageNavigation = (pageName) => {
     <Settings 
       v-if="currentPage === 'settings'" 
       @navigateToPage="handlePageNavigation"
+      @navigate="handleNavigation"
+      @login="handleLogin"
+      @signup="handleSignup"
     />
   </div>
 </template>
