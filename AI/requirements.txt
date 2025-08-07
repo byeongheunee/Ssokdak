@@ -8,7 +8,7 @@ torchaudio==2.7.1
 
 # === TTS (XTTS) ===
 TTS==0.22.0
-coqpit==0.2.1
+coqpit==0.0.17
 
 # === LLM (llama-cpp-python) ===
 llama-cpp-python==0.3.14
@@ -17,6 +17,7 @@ llama-cpp-python==0.3.14
 onnxruntime==1.22.1
 optimum==1.26.1
 transformers==4.36.2
+onnx==1.18.0
 
 # === 텍스트 유사도 및 위험어 감지 ===
 rapidfuzz==3.13.0
@@ -25,3 +26,4 @@ rapidfuzz==3.13.0
 absl-py==2.3.1
 pydantic==2.11.7
 typing-extensions==4.14.1
+

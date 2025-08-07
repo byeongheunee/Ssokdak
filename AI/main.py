@@ -91,7 +91,7 @@ def main():
 
     emotion_analyzer = EmotionAnalyzer(model_dir="./emotion_model")
     
-    tts = XTTSGenerator(model_dir="./tts_model", speaker_wav="IU.wav")
+    
     critical_segments = []
     processed_files = set()
     last_active_time = time.time()
@@ -144,6 +144,7 @@ def main():
                     logging.info("감정/위험 감지안됨")
 
                 # ✅ TTS 실행
+                tts = XTTSGenerator(model_dir="./tts_model", speaker_wav="IU.wav")
                 tts_text = extract_bot_response(response)
                 tts_path = tts.synthesize(tts_text)
                 logging.info(f"🔊 TTS 생성 완료 → {tts_path}")
