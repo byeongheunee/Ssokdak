@@ -65,35 +65,53 @@ void* record_thread(void* arg) {
 
         pthread_mutex_lock(&lock);
 
-        if (db >= -30.0) {
-            quiet_start = 0;
-            if (!is_recording) {
-                time_t rawtime;
-                struct tm *timeinfo;
-                char filename[256];
-                time(&rawtime);
-                timeinfo = localtime(&rawtime);
-                strftime(filename, sizeof(filename), OUTPUT_DIR"/%Y%m%d_%H%M%S.wav", timeinfo);
+		if (db >= -30.0) {
+			quiet_start = 0;
+			if (!is_recording) {
+				time_t rawtime;
+				struct tm *timeinfo;
+				char date_folder[64];
+				char filename[256];
+				char fullpath[512];
 
-                wav_file = fopen(filename, "wb");
-                if (!wav_file) {
-                    perror("녹음 파일 열기 실패");
-                    pthread_mutex_unlock(&lock);
-                    continue;
-                }
-                char header[44] = {0};
-                fwrite(header, sizeof(header), 1, wav_file);
-                wav_data_size = 0;
-                is_recording = 1;
-                printf("녹음 시작: %s\n", filename);
-            }
+				time(&rawtime);
+				timeinfo = localtime(&rawtime);
 
-            if (is_recording && wav_file) {
-                fwrite(buffer, sizeof(short), frames, wav_file);
-                fflush(wav_file);
-                wav_data_size += frames * CHANNELS * sizeof(short);
-            }
+				// 날짜 폴더 경로 생성: OUTPUT_DIR/%Y%m%d
+				strftime(date_folder, sizeof(date_folder), OUTPUT_DIR"/%Y%m%d", timeinfo);
 
+				// 날짜 폴더가 없다면 생성
+				if (access(date_folder, F_OK) == -1) {
+					if (mkdir(date_folder, 0777) == -1) {
+						perror("날짜 폴더 생성 실패");
+						pthread_mutex_unlock(&lock);
+						continue;
+					}
+				}
+
+				// 파일 경로: OUTPUT_DIR/%Y%m%d/%H%M%S.wav
+				strftime(filename, sizeof(filename), "%H%M%S.wav", timeinfo);
+				snprintf(fullpath, sizeof(fullpath), "%s/%s", date_folder, filename);
+
+				wav_file = fopen(fullpath, "wb");
+				if (!wav_file) {
+					perror("녹음 파일 열기 실패");
+					pthread_mutex_unlock(&lock);
+					continue;
+				}
+
+				char header[44] = {0};
+				fwrite(header, sizeof(header), 1, wav_file);
+				wav_data_size = 0;
+				is_recording = 1;
+				printf("녹음 시작: %s\n", fullpath);
+			}
+
+			if (is_recording && wav_file) {
+				fwrite(buffer, sizeof(short), frames, wav_file);
+				fflush(wav_file);
+				wav_data_size += frames * CHANNELS * sizeof(short);
+			}
         } else {
             if (quiet_start == 0) {
                 quiet_start = time(NULL);
