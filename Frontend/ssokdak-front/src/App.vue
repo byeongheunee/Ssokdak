@@ -5,6 +5,7 @@ import LoginPage from './components/LoginPage.vue'
 import SignupPage from './components/SignupPage.vue'
 import SignupStep2 from './components/SignupStep2.vue'
 import ChildInfo from './components/ChildInfo.vue'
+import Dashboard from './components/Dashboard.vue'
 import Header from './components/Header.vue'
 
 const currentPage = ref('main') // 'main', 'login', 'signup', 'signup-step2', 'child-info', 'dashboard'
@@ -65,10 +66,6 @@ const handlePageNavigation = (pageName) => {
 
 <template>
   <div id="app">
-    <!-- 디버깅용 현재 페이지 표시 -->
-    <div style="position: fixed; top: 10px; right: 10px; background: rgba(0,0,0,0.8); color: white; padding: 10px; border-radius: 5px; z-index: 9999; font-size: 12px;">
-      현재 페이지: {{ currentPage }}
-    </div>
     <MainPage 
       v-if="currentPage === 'main'" 
       :isLoggedIn="isLoggedIn"
@@ -96,14 +93,10 @@ const handlePageNavigation = (pageName) => {
       v-if="currentPage === 'child-info'" 
       @navigateToPage="handlePageNavigation"
     />
-    <!-- 대시보드 페이지 (임시 - 나중에 실제 컴포넌트로 교체) -->
-    <div v-if="currentPage === 'dashboard'" class="dashboard-placeholder">
-      <Header :isLoggedIn="true" @navigateToPage="handlePageNavigation" />
-      <div class="dashboard-content">
-        <h1>대시보드 페이지</h1>
-        <p>대시보드 컴포넌트를 개발 중입니다.</p>
-      </div>
-    </div>
+    <Dashboard 
+      v-if="currentPage === 'dashboard'" 
+      @navigateToPage="handlePageNavigation"
+    />
   </div>
 </template>
 

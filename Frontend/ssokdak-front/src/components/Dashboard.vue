@@ -1,0 +1,953 @@
+<template>
+  <div class="dashboard-page">
+    <!-- Header Component -->
+    <Header :isLoggedIn="true" @navigateToPage="handlePageNavigation" />
+    
+    <!-- Main Container -->
+    <div class="main-container">
+      <!-- Information Section -->
+      <div class="info-section">
+        <div class="info-card">
+          <h2>Information</h2>
+          <div class="profile-info">
+            <div class="profile-image">
+              <img :src="childInfo.profileImage" :alt="childInfo.name" />
+            </div>
+            <div class="profile-details">
+              <h3>{{ childInfo.name }}</h3>
+              <p>등록 인형: {{ childInfo.toyType }}</p>
+              <p>감지어: {{ childInfo.category }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Calendar Section -->
+        <div class="calendar-section">
+          <h2>Calendar</h2>
+          <div class="calendar-container">
+            <div class="calendar-header">
+              <button @click="previousMonth">‹</button>
+              <span>{{ currentMonthYear }}</span>
+              <button @click="nextMonth">›</button>
+            </div>
+            <div class="calendar-grid">
+              <div class="day-header" v-for="day in ['일', '월', '화', '수', '목', '금', '토']" :key="day">
+                {{ day }}
+              </div>
+              <div 
+                class="calendar-day" 
+                v-for="day in calendarDays" 
+                :key="day.date"
+                :class="{ 
+                  'selected': day.isSelected, 
+                  'has-record': day.hasRecord,
+                  'other-month': !day.isCurrentMonth
+                }"
+                @click="selectDate(day)"
+              >
+                {{ day.day }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Record Section -->
+      <div class="daily-record-section">
+        <h2>Daily Record</h2>
+        <div class="date-navigation">
+          <button @click="previousDay">‹</button>
+          <span>{{ formattedSelectedDate }}</span>
+          <button @click="nextDay">›</button>
+        </div>
+        <div class="record-list">
+          <div 
+            class="record-item" 
+            v-for="record in dailyRecords" 
+            :key="record.id"
+          >
+          <div class="record-content">
+              <div class="record-time">{{ record.time }}</div>
+              <button class="record-play-btn" @click="playRecording(record)">
+                <img src="/images/record.png" alt="재생" />
+              </button>
+              <div class="record-text">
+                <p>{{ getRecordText(record) }}</p>
+              </div>
+              <div class="record-actions">
+                <button class="delete-btn" @click="deleteRecord(record)" title="녹음 기록 삭제">
+                  🗑️
+                </button>
+                <button class="download-btn">↓</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Report and Emotion Section -->
+      <div class="report-emotion-container">
+        <!-- Daily Report Section -->
+        <div class="daily-report-section">
+          <h2>Daily Report</h2>
+          
+          <!-- 오늘의 하이라이트 -->
+          <div class="report-item">
+            <div class="report-header">
+              <div class="report-icon">⭐</div>
+              <h3>오늘의 하이라이트</h3>
+            </div>
+            <div class="report-content">
+              <p>{{ dailyReport.highlight }}</p>
+            </div>
+          </div>
+
+          <!-- 대화 패턴 분석 -->
+          <div class="report-item">
+            <div class="report-header">
+              <div class="report-icon">💬</div>
+              <h3>대화 패턴 분석</h3>
+            </div>
+            <div class="report-content">
+              <p>{{ dailyReport.pattern }}</p>
+            </div>
+          </div>
+
+          <div class="report-item">
+            <div class="report-header">
+              <div class="report-icon">💬</div>
+              <h3>추천 육아 방향</h3>
+            </div>
+            <div class="report-content">
+              <p>{{ dailyReport.pattern2 }}</p>
+            </div>
+          </div>
+        </div>
+
+                 <!-- Emotion Status Section -->
+         <div class="emotion-status-section">
+           <h2>Emotion Status</h2>
+
+           <div class="emotion-chart-wrapper">
+            <div class="emotion-chart">
+              <canvas ref="emotionChart" width="200" height="200"></canvas>
+            </div>
+            <div class="emotion-legend">
+              <div class="legend-item" v-for="(value, emotion) in emotionData" :key="emotion">
+                <div class="legend-color" :style="{ backgroundColor: getEmotionColor(emotion) }"></div>
+                <div class="legend-text">
+                  <span class="emotion-name">{{ getEmotionName(emotion) }}</span>
+                  <span class="emotion-percent">{{ Math.round((value / getTotalEmotion()) * 100) }}%</span>
+                </div>
+              </div>
+            </div>
+           </div>
+         </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import Header from './Header.vue'
+
+export default {
+  name: 'Dashboard',
+  components: {
+    Header
+  },
+  data() {
+    return {
+      // 아기 정보
+      childInfo: {
+        name: '이싸피',
+        profileImage: '/images/Family_1.png',
+        toyType: '포키',
+        category: '엄마 / 아빠'
+      },
+      
+      // 현재 날짜 정보
+      currentDate: new Date(),
+      selectedDate: new Date(), // Date 객체로 변경
+      
+      // 일일 기록
+      dailyRecords: [
+        {
+          id: 1,
+          time: '12:34',
+          detectedKeyword: '엄마',
+        },
+        {
+          id: 2,
+          time: '13:40',
+          detectedKeyword: '아빠',
+        },
+        {
+          id: 3,
+          time: '16:55',
+          detectedKeyword: '엄마',
+        },
+        {
+          id: 4,
+          time: '18:00',
+          detectedKeyword: '아빠',
+        },
+        {
+          id: 5,
+          time: '21:35',
+          detectedKeyword: '엄마',
+        }
+      ],
+      
+      // 일일 리포트
+      dailyReport: {
+        highlight: '오늘 하루 동안 매우 안정적이고 긍정적인 감정 상태를 보였습니다. 위험 요소나 우려할 만한 행동 패턴은 발견되지 않았으며, 연령대에 적합한 호기심과 활발함을 보여주었습니다.',
+        pattern: '주로 놀이와 관련된 대화가 많았으며, "재밌어", "좋아", "신나" 같은 긍정적인 표현을 자주 사용했습니다. 질문을 많이 하는 모습을 통해 건강한 호기심을 확인할 수 있었고, 예의바른 언어 사용도 돋보였습니다.',
+        pattern2: '주로 놀이와 관련된 대화가 많았으며, "재밌어", "좋아", "신나" 같은 긍정적인 표현을 자주 사용했습니다. 질문을 많이 하는 모습을 통해 건강한 호기심을 확인할 수 있었고, 예의바른 언어 사용도 돋보였습니다.'
+      },
+      
+             // 감정 상태 데이터
+       emotionData: {
+         angry: 15,    // 분노
+         sad: 10,      // 슬픔
+         happy: 30,    // 기쁨
+         surprised: 8, // 놀람
+         neutral: 25,  // 중립
+         anxious: 12   // 불안
+       }
+    }
+  },
+  computed: {
+    currentMonthYear() {
+      const months = ['January', 'February', 'March', 'April', 'May', 'June', 
+                     'July', 'August', 'September', 'October', 'November', 'December'];
+      return `${months[this.currentDate.getMonth()]} ${this.currentDate.getFullYear()}`;
+    },
+    calendarDays() {
+      const year = this.currentDate.getFullYear();
+      const month = this.currentDate.getMonth();
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+      const startDate = new Date(firstDay);
+      startDate.setDate(startDate.getDate() - firstDay.getDay());
+      
+      const days = [];
+      for (let i = 0; i < 42; i++) {
+        const date = new Date(startDate);
+        date.setDate(startDate.getDate() + i);
+        const isCurrentMonth = date.getMonth() === month;
+        
+        days.push({
+          date: this.formatDateToYYYYMMDD(date),
+          day: date.getDate(),
+          isCurrentMonth: isCurrentMonth,
+          isSelected: this.formatDateToYYYYMMDD(this.selectedDate) === this.formatDateToYYYYMMDD(date),
+          hasRecord: isCurrentMonth && [1, 3, 5, 7, 11, 16, 20].includes(date.getDate()) // 고정된 날짜에 기록 표시
+        });
+      }
+      return days;
+    },
+    
+    formattedSelectedDate() {
+      return this.formatDateToYYYYMMDD(this.selectedDate);
+    }
+  },
+  mounted() {
+    this.drawEmotionChart();
+    this.setTodayDate();
+  },
+  methods: {
+    handlePageNavigation(pageName) {
+      console.log('Dashboard에서 네비게이션 요청:', pageName);
+      this.$emit('navigateToPage', pageName);
+    },
+    
+    formatDateToYYYYMMDD(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    },
+    
+    getRecordText(record) {
+      return `감지어 "${record.detectedKeyword}"가 감지된 음성 녹음입니다.`;
+    },
+    
+    playRecording(record) {
+      console.log('녹음 재생:', record);
+      // TODO: 백엔드에서 받은 녹음 파일 재생 로직
+      // 예: this.playAudioFile(record.audioUrl);
+    },
+    
+    deleteRecord(record) {
+      if (confirm(`${record.time} 녹음 기록을 삭제하시겠습니까?`)) {
+        console.log('녹음 기록 삭제:', record);
+        
+        // 로컬 데이터에서 제거 (임시)
+        const index = this.dailyRecords.findIndex(r => r.id === record.id);
+        if (index !== -1) {
+          this.dailyRecords.splice(index, 1);
+        }
+        
+        // TODO: 백엔드 API 호출하여 실제 DB에서 삭제
+        // this.deleteRecordFromDB(record.id);
+      }
+    },
+    
+    previousMonth() {
+      const newDate = new Date(this.currentDate);
+      newDate.setMonth(newDate.getMonth() - 1);
+      this.currentDate = newDate;
+    },
+    
+    nextMonth() {
+      const newDate = new Date(this.currentDate);
+      newDate.setMonth(newDate.getMonth() + 1);
+      this.currentDate = newDate;
+    },
+    
+    previousDay() {
+      const newDate = new Date(this.selectedDate);
+      newDate.setDate(newDate.getDate() - 1);
+      this.selectedDate = newDate;
+      console.log('이전 날짜로 이동:', this.formatDateToYYYYMMDD(this.selectedDate));
+    },
+    
+    nextDay() {
+      const newDate = new Date(this.selectedDate);
+      newDate.setDate(newDate.getDate() + 1);
+      this.selectedDate = newDate;
+      console.log('다음 날짜로 이동:', this.formatDateToYYYYMMDD(this.selectedDate));
+    },
+    
+    selectDate(day) {
+      if (day.isCurrentMonth) {
+        this.selectedDate = new Date(day.date);
+        console.log('선택된 날짜:', day.date);
+      }
+    },
+    
+    setTodayDate() {
+      this.selectedDate = new Date();
+      console.log('오늘 날짜 설정:', this.formatDateToYYYYMMDD(this.selectedDate));
+      
+      // 강제로 Vue의 반응성 시스템을 트리거
+      this.$nextTick(() => {
+        console.log('캘린더 days 확인:', this.calendarDays.find(d => d.isSelected));
+      });
+    },
+    
+         drawEmotionChart() {
+       const canvas = this.$refs.emotionChart;
+       if (!canvas) return;
+       
+       const ctx = canvas.getContext('2d');
+       const centerX = canvas.width / 2;
+       const centerY = canvas.height / 2;
+       const radius = 80;
+       
+       // 감정 데이터를 각도로 변환
+       const total = Object.values(this.emotionData).reduce((a, b) => a + b, 0);
+       let currentAngle = -Math.PI / 2;
+       
+       // 6가지 감정에 대한 색상 정의
+       const colors = {
+         angry: '#FF6B6B',      // 분노 - 빨간색
+         sad: '#4ECDC4',        // 슬픔 - 청록색
+         happy: '#FFE66D',      // 기쁨 - 노란색
+         surprised: '#FF8E53',  // 놀람 - 주황색
+         neutral: '#95A5A6',    // 중립 - 회색
+         anxious: '#9B59B6'     // 불안 - 보라색
+       };
+       
+       const emotions = Object.entries(this.emotionData);
+       
+       emotions.forEach(([emotion, value]) => {
+         const sliceAngle = (value / total) * 2 * Math.PI;
+         
+         // 파이 슬라이스 그리기
+         ctx.beginPath();
+         ctx.moveTo(centerX, centerY);
+         ctx.arc(centerX, centerY, radius, currentAngle, currentAngle + sliceAngle);
+         ctx.closePath();
+         ctx.fillStyle = colors[emotion];
+         ctx.fill();
+         
+         currentAngle += sliceAngle;
+       });
+       
+       // 중앙 원 그리기 (도넛 차트 효과)
+       ctx.beginPath();
+       ctx.arc(centerX, centerY, 40, 0, 2 * Math.PI);
+       ctx.fillStyle = '#FFFFFF';
+       ctx.fill();
+     },
+     
+     getEmotionColor(emotion) {
+       const colors = {
+         angry: '#FF6B6B',      // 분노 - 빨간색
+         sad: '#4ECDC4',        // 슬픔 - 청록색
+         happy: '#FFE66D',      // 기쁨 - 노란색
+         surprised: '#FF8E53',  // 놀람 - 주황색
+         neutral: '#95A5A6',    // 중립 - 회색
+         anxious: '#9B59B6'     // 불안 - 보라색
+       };
+       return colors[emotion] || '#000000';
+     },
+     
+     getEmotionName(emotion) {
+       const names = {
+         angry: '분노',
+         sad: '슬픔',
+         happy: '기쁨',
+         surprised: '놀람',
+         neutral: '중립',
+         anxious: '불안'
+       };
+       return names[emotion] || emotion;
+     },
+     
+     getTotalEmotion() {
+       return Object.values(this.emotionData).reduce((a, b) => a + b, 0);
+     }
+  }
+}
+</script>
+
+<style scoped>
+.dashboard-page {
+  height: 100vh;
+  width: 100vw;
+  background-color: #f5f5f5;
+  font-family: 'Pretendard';
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.main-container {
+  flex: 1;
+  padding: 24px;
+  padding-top: calc(6vh + 24px); /* 헤더 높이 + 여백 */
+  display: grid;
+  grid-template-columns: 350px 0.8fr 0.8fr;
+  gap: 24px;
+  width: 100%;
+  max-width: 100vw;
+  margin: 0;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+/* Information Section */
+.info-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  overflow: hidden;
+}
+
+.info-card {
+  background: white;
+  border-radius: 12px;
+  padding: 15px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  flex-shrink: 0;
+}
+
+.info-card h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: #333;
+}
+
+.profile-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.profile-image {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.profile-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-details h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: #333;
+}
+
+.profile-details p {
+  font-size: 13px;
+  color: #666;
+  margin: 2px 0;
+}
+
+/* Calendar Section */
+.calendar-section {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.calendar-section h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: #333;
+}
+
+.calendar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.calendar-header button {
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  color: #666;
+}
+
+.calendar-header span {
+  font-weight: 600;
+  color: #333;
+}
+
+.calendar-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: auto repeat(6, 1fr);
+  gap: 3px;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 10px;
+}
+
+.day-header {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #666;
+  padding: 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+}
+
+.calendar-day {
+  text-align: center;
+  padding: 4px;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background-color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  aspect-ratio: 1;
+}
+
+.calendar-day:hover {
+  background-color: #f0f0f0;
+  transform: scale(0.9);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.calendar-day.selected {
+  background-color: #4A90E2;
+  color: white;
+}
+
+.calendar-day.has-record {
+  background-color: transparent;
+  color: #1976D2;
+  position: relative;
+  z-index: 1;
+}
+
+.calendar-day.selected.has-record {
+  background-color: #4A90E2;
+  color: white;
+}
+
+.calendar-day.has-record::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  background-color: #BBDEFB;
+  border-radius: 50%;
+  z-index: -2;
+}
+
+.calendar-day.selected.has-record::before {
+  display: none; /* 선택된 상태에서는 ::before 숨김 */
+}
+
+.calendar-day.other-month {
+  color: #ccc;
+  cursor: default;
+}
+
+.calendar-day.other-month:hover {
+  background-color: transparent;
+}
+
+/* Daily Record Section */
+.daily-record-section {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.daily-record-section h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: #333;
+}
+
+.date-navigation {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding: 10px 0;
+}
+
+.date-navigation button {
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  color: #666;
+}
+
+.date-navigation span {
+  font-weight: 600;
+  color: #333;
+}
+
+.record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.record-item {
+  display: flex;
+  gap: 15px;
+  align-items: flex-start;
+}
+
+.record-time {
+  font-size: 14px;
+  color: #666;
+  font-weight: 500;
+  min-width: 50px;
+}
+
+.record-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  background: #f8f9fa;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.record-play-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  transition: background-color 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.record-play-btn:hover {
+  background-color: #e9ecef;
+}
+
+.record-play-btn img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+
+.record-text {
+  flex: 1;
+}
+
+.record-text p {
+  margin: 0;
+  font-size: 14px;
+  color: #333;
+}
+
+.record-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.record-actions button {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: #e9ecef;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  transition: background-color 0.2s;
+}
+
+.record-actions button:hover {
+  background: #dee2e6;
+}
+
+.delete-btn {
+  color: #dc3545;
+  font-size: 14px;
+}
+
+.delete-btn:hover {
+  background: #f8d7da !important;
+  color: #721c24;
+}
+
+/* Report and Emotion Container */
+.report-emotion-container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Daily Report Section */
+.daily-report-section {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  height: 52vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Emotion Status Section */
+.emotion-status-section {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  height: 48vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.daily-report-section h2,
+.emotion-status-section h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: #333;
+}
+
+.report-item {
+  display: flex;
+  flex-direction: column; 
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.report-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-icon {
+  font-size: 20px;
+  width: 30px;
+  text-align: center;
+}
+
+.report-header h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0px;
+  color: #333;
+}
+
+.report-content p {
+  padding-left: 40px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #666;
+  margin: 0;
+}
+
+.emotion-chart-wrapper {
+  display: flex;
+  gap: 40px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: 100%;
+  height: 100%;
+  max-height: calc(100% - 60px); /* 제목 높이 제외 */
+}
+
+.emotion-chart {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.emotion-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 16px;
+}
+
+.legend-color {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.legend-text {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: 1;
+}
+
+.emotion-name {
+  color: #333;
+  font-weight: 500;
+}
+
+.emotion-percent {
+  color: #666;
+  font-weight: 600;
+}
+
+/* Responsive */
+@media (max-width: 1200px) {
+  .main-container {
+    grid-template-columns: 1fr;
+    padding: 8px;
+    padding-top: calc(6vh + 8px); /* 헤더 높이 + 여백 */
+    grid-template-rows: auto auto 1fr;
+    gap: 15px;
+    max-width: 100vw;
+  }
+  
+  .info-section {
+    flex-direction: row;
+    height: auto;
+    gap: 8px;
+  }
+  
+  .info-card,
+  .calendar-section {
+    flex: 1;
+  }
+  
+  .report-emotion-container {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  .main-container {
+    padding: 6px;
+    padding-top: calc(8vh + 6px); /* 중간 화면에서 헤더 높이 조정 */
+    gap: 12px;
+    max-width: 100vw;
+  }
+}
+
+@media (max-width: 480px) {
+  .main-container {
+    padding: 4px;
+    padding-top: calc(12vh + 4px); /* 작은 화면에서 헤더 높이 조정 */
+    gap: 8px;
+    max-width: 100vw;
+  }
+}
+</style>
