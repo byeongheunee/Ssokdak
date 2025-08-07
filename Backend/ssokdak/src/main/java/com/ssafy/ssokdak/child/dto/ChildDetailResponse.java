@@ -10,5 +10,6 @@ public record ChildDetailResponse(
         String deviceSerialNumber,
         String wakeWord,
         String deviceStatus,
-        String firmwareVersion
+        String firmwareVersion,
+        String profileImagePath
 ) {}
