@@ -69,21 +69,12 @@ export default {
   color: #333;
 }
 
-/* .arrow {
-  color: #333;
-  transition: transform 0.2s ease;
-  font-size: 2rem;
-} */
-
-/* .faq-item.open .arrow {
-  transform: rotate(180deg);
-} */
-
 .faq-answer {
   padding: 1rem;
   font-size: 0.95rem;
   color: #444;
   line-height: 1.6;
   white-space: pre-wrap;
+  text-align: left;
 }
 </style>
