@@ -1,7 +1,7 @@
 <template>
     <div class='settings-page'>
     <!-- Header Component -->
-    <Header :isLoggedIn="true" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
+    <Header :isLoggedIn="true" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
     
     <!-- Main Content -->
     <div class="settings-content">
@@ -11,7 +11,7 @@
         </div>
         <!-- Message content -->
         <div class="message-text">
-            홍길동 님, 안녕하세요!
+            {{ userName }} 님, 안녕하세요!
         </div>
         
         <!-- Content Section -->
@@ -83,7 +83,9 @@ export default {
 
     },
     data() {
-
+        return {
+            userName: '이싸피'
+        }
     },
     methods: {
         handleNavigation(pageIndex) {

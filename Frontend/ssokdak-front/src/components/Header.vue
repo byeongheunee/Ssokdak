@@ -52,10 +52,10 @@
         
         <!-- 로그인 상태 사용자 정보 -->
         <template v-else>
-          <div class="user-info">
+          <div class="user-info" @click="navigateToSettings">
             <div class="logout-text">
               <span class="logout-label">로그아웃</span>
-              <span class="user-name">홍길동님</span>
+              <span class="user-name">{{ userName }}님</span>
             </div>
             <div class="user-icon">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -77,6 +77,10 @@ export default {
     isLoggedIn: {
       type: Boolean,
       default: false
+    },
+    userName: {
+      type: String,
+      default: '사용자'
     }
   },
   methods: {
@@ -91,6 +95,9 @@ export default {
     },
     handleSignup() {
       this.$emit('signup')
+    },
+    navigateToSettings() {
+      this.$emit('navigateToPage', 'settings')
     }
   },
   computed: {
@@ -236,6 +243,12 @@ export default {
   display: flex;
   align-items: center;
   gap: 15px;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.user-info:hover {
+  opacity: 0.8;
 }
 
 .logout-text {

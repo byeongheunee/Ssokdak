@@ -63,6 +63,8 @@ const handlePageNavigation = (pageName) => {
     showDashboardPage()
   } else if (pageName === 'childInfo') {
     showChildInfoPage()
+  } else if (pageName === 'settings') {
+    showSettingsPage()
   }
 }
 </script>
@@ -98,6 +100,10 @@ const handlePageNavigation = (pageName) => {
     />
     <Dashboard 
       v-if="currentPage === 'dashboard'" 
+      @navigateToPage="handlePageNavigation"
+    />
+    <Settings 
+      v-if="currentPage === 'settings'" 
       @navigateToPage="handlePageNavigation"
     />
   </div>

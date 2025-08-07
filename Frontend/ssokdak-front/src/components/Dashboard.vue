@@ -1,7 +1,7 @@
 <template>
   <div class="dashboard-page">
     <!-- Header Component -->
-    <Header :isLoggedIn="true" @navigateToPage="handlePageNavigation" />
+    <Header :isLoggedIn="true" :userName="userName" @navigateToPage="handlePageNavigation" />
     
     <!-- Main Container -->
     <div class="main-container">
@@ -158,6 +158,9 @@ export default {
   },
   data() {
     return {
+      // 사용자 정보
+      userName: '이싸피',
+      
       // 아기 정보
       childInfo: {
         name: '이싸피',
