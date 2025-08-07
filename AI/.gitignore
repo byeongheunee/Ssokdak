@@ -11,3 +11,6 @@ llm/
 *.gguf
 *.pth
 *.onnx
+*.json
+*.wav
+.env
