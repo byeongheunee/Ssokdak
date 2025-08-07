@@ -6,6 +6,7 @@ import SignupPage from './components/SignupPage.vue'
 import SignupStep2 from './components/SignupStep2.vue'
 import ChildInfo from './components/ChildInfo.vue'
 import Header from './components/Header.vue'
+import Settings from './components/Settings.vue'
 
 const currentPage = ref('main') // 'main', 'login', 'signup', 'signup-step2', 'child-info', 'dashboard'
 const isLoggedIn = ref(true) // 로그인 상태 관리 (테스트용 true)
@@ -46,6 +47,11 @@ const showChildInfoPage = () => {
 const showDashboardPage = () => {
   currentPage.value = 'dashboard'
 }
+
+const showSettingsPage = () => {
+  currentPage.value = 'settings'
+}
+
 
 // 로그인 후 페이지 네비게이션 처리
 const handlePageNavigation = (pageName) => {
@@ -96,6 +102,12 @@ const handlePageNavigation = (pageName) => {
       v-if="currentPage === 'child-info'" 
       @navigateToPage="handlePageNavigation"
     />
+
+    <Settings
+      v-if="currentPage === 'settings'"
+      @navigateToPage="handlePageNavigation"
+    />
+
     <!-- 대시보드 페이지 (임시 - 나중에 실제 컴포넌트로 교체) -->
     <div v-if="currentPage === 'dashboard'" class="dashboard-placeholder">
       <Header :isLoggedIn="true" @navigateToPage="handlePageNavigation" />
