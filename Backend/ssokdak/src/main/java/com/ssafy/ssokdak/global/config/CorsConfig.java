@@ -15,7 +15,7 @@ public class CorsConfig {
     public CorsFilter corsFilter() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowCredentials(true); // 인증 정보 허용
-        config.setAllowedOrigins(List.of("http://localhost:5173", "http://i13a103.p.ssafy.io", "https://i13a103.p.ssafy.io")); // 프론트 도메인
+        config.setAllowedOrigins(List.of("http://localhost:5173", "http://i13a103.p.ssafy.io", "https://i13a103.p.ssafy.io", "https://www.ssokdak.site", "http://www.ssokdak.site")); // 프론트 도메인
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
         config.setExposedHeaders(List.of("Authorization")); // 응답 헤더 노출
