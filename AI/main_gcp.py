@@ -60,6 +60,7 @@ def main():
     save_dir = os.path.join("chat_logs", today)
     os.makedirs(save_dir, exist_ok=True)
     history_path = os.path.join(save_dir, "chat_history.json")
+    critical_path = os.path.join(save_dir, f"critical_segments_{today}_{start_time_str}.json")
 
     wakewords = load_single_wakeword("./prompt/wakewords.txt")
     stt = GCPSTTClient()
@@ -118,11 +119,15 @@ def main():
             append_to_history(chat_log[-2:], history_path)
             last_active_time = time.time()
 
-            # 🚨 감정/위험 분석
+            # 🚨 감정/위험 분석 + 즉시 저장
             log_entry = analyze_and_check(user_text, fname, emotion_analyzer)
             if log_entry:
                 logging.warning("🚨 감정/위험 감지됨 → 기록")
                 critical_segments.append(log_entry)
+                # ⚠️ 즉시 저장
+                with open(critical_path, "w", encoding="utf-8") as f:
+                    json.dump(critical_segments, f, ensure_ascii=False, indent=2)
+                logging.info(f"⚠️ 위험 로그 즉시 저장 완료: {critical_path}")
             else:
                 logging.info("감정/위험 감지안됨")
 
@@ -148,7 +153,7 @@ def main():
                 logging.info("🛑 종료 트리거 감지됨 → 종료")
                 break
 
-    # 💾 전체 로그 저장
+    # 💾 전체 대화 세션 저장
     end_time_str = datetime.now(KST).strftime("%H%M%S")
     session_path = os.path.join(save_dir, f"chat_{today}_{start_time_str}_{end_time_str}.json")
     session_data = {
@@ -159,19 +164,14 @@ def main():
         json.dump(session_data, f, ensure_ascii=False, indent=2)
     logging.info(f"💾 대화 세션 저장 완료: {session_path}")
 
-    # 위험 로그 저장
-    if critical_segments:
-        critical_path = os.path.join(save_dir, f"critical_segments_{today}_{start_time_str}.json")
-        with open(critical_path, "w", encoding="utf-8") as f:
-            json.dump(critical_segments, f, ensure_ascii=False, indent=2)
-        logging.info(f"⚠️ 위험 로그 저장 완료: {critical_path}")
-
-    # 세션 종료 후 대화 초기화
+    # 💬 히스토리 초기화
     with open(history_path, "w", encoding="utf-8") as f:
         json.dump([], f, indent=2, ensure_ascii=False)
+    logging.info("🧹 히스토리 초기화 완료")
 
-    logging.info("\n✅ [완료] 전체 대화 종료 및 저장\n")
     session_state["is_talking"] = False
+    logging.info("\n✅ [완료] 전체 대화 종료 및 저장\n")
+
 
 if __name__ == "__main__":
     try:
