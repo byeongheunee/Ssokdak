@@ -1,0 +1,41 @@
+# === STT (faster-whisper) ===
+faster-whisper==1.1.1
+librosa==0.10.0
+soundfile==0.13.1
+#numpy==1.22.0
+torch==2.7.1
+torchaudio==2.7.1
+
+# === TTS (XTTS) ===
+#TTS==0.22.0
+#coqpit==0.0.17
+
+# === LLM (llama-cpp-python) ===
+#llama-cpp-python==0.3.14
+
+# === 감정 분석 (ONNX) ===
+onnxruntime==1.22.1
+optimum==1.26.1
+transformers==4.36.2
+onnx==1.18.0
+
+# === 텍스트 유사도 및 위험어 감지 ===
+rapidfuzz==3.13.0
+
+# === 기타 필수 유틸 ===
+absl-py==2.3.1
+pydantic==2.11.7
+typing-extensions==4.14.1
+
+# ===GCP 인증 및 API 사용===
+google-cloud-core
+google-cloud-storage
+google-cloud-speech
+google-cloud-texttospeech
+google-cloud-aiplatform
+google-auth
+google-auth-oauthlib
+
+# 환경변수 관리
+python-dotenv
+google-generativeai

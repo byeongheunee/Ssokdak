@@ -1,0 +1,168 @@
+<template>
+    <form class="password-change-form" @submit.prevent="handleSubmit">
+        <!-- 현재 비밀번호 -->
+        <div class="input-group">
+            <label class="input-label">현재 비밀번호</label>
+            <input
+              type="password"
+              v-model="userInfo.currentPassword"
+              placeholder=""
+              class="password-input"
+              required
+            />
+        </div>
+        <!-- 새로운 비밀번호 -->
+         <div class="input-group">
+            <label class="input-label">새로운 비밀번호</label>
+            <input
+              type="password"
+              v-model="userInfo.newPassword"
+              placeholder=""
+              class="password-input"
+              required
+            />
+        </div>
+        <!-- 비밀번호 확인 -->
+        <div class="input-group">
+            <label class="input-label">비밀번호 확인</label>
+            <input
+                type="password"
+                v-model="userInfo.passwordConfirm"
+                class="password-input"
+                :class="{ 'error': passwordConfirmError }"
+                required
+                @input="validatePasswordConfirm"
+                @blur="validatePasswordConfirm"
+            />
+            <div v-if="passwordConfirmError" class="error-message">*비밀번호가 다릅니다</div>
+        </div>
+
+        <!-- 저장 버튼 -->
+        <div class="button-section">
+            <button
+                type="submit"
+                class="input-submit-btn"
+                :disabled="!canSubmit"
+            >
+                저장
+            </button>
+        </div>
+    </form>
+</template>
+
+<script>
+export default {
+    name: "PasswordChangeForm",
+    data() {
+        return {
+            userInfo: {
+                currentPassword: "",
+                newPassword: "",
+                passwordConfirm: ""
+            },
+            passwordConfirmError: false
+        }
+    },
+    computed: {
+        canSubmit() {
+            // 모든 필드가 입력되고 유효성 검사를 통과해야 한다.
+            return this.userInfo.currentPassword &&
+                   this.userInfo.newPassword &&
+                   this.userInfo.passwordConfirm &&
+                   !this.passwordConfirmError &&
+                   this.userInfo.newPassword === this.userInfo.passwordConfirm
+        }
+    },
+    methods: {
+        validatePasswordConfirm() {
+            // 비밀번호 확인 검증
+            if (this.userInfo.passwordConfirm && this.userInfo.newPassword !== this.userInfo.passwordConfirm) {
+                this.passwordConfirmError = true
+            } else {
+                this.passwordConfirmError = false
+            }
+        },
+        handleSubmit() {
+            if (this.canSubmit) {
+                console.log("비밀번호 변경 데이터:", this.userInfo)
+                // 비밀번호 변경 로직 추가
+                alert("비밀번호가 변경되었습니다!")
+                // 초기의 설정 페이지가 보여진다.
+            }
+        }
+    }
+    
+}
+</script>
+
+<style scoped>
+
+.password-change-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.input-label {
+    font-size: 1rem;
+    font-weight: 500;
+    color: #333;
+    font-family: 'Pretendard';
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.input-label::before{
+    content: "• ";
+    margin-right: 0.3rem;
+}
+
+.password-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 1.5rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-family: 'Pretendard';
+  background-color: white;
+  transition: border-color 0.3s ease;
+}
+
+/* Error Message */
+.error-message {
+  font-size: 14px;
+  font-weight: 300;
+  color: #FF7272;
+  font-family: 'Pretendard';
+  text-align: left;
+}
+
+/* Button Section */
+.button-section {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+.input-submit-btn {
+  width: 200px;
+  height: 50px;
+  border: none;
+  border-radius: 25px;
+  background-color: #07294e;
+  color: white;
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-family: 'Pretendard';
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+</style>
