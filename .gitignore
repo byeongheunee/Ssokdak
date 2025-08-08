@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 *.onnx
 *.gguf
 *.pt
@@ -6,11 +5,4 @@
 *.zip
 *.tar
 __pycache__/
-.ipynb_checkpoints/
-=======
-/Backend/ssokdak/.idea/gradle.xml
-Backend/ssokdak/src/main/resources/application-secret.properties
-Backend/ssokdak/.idea/dataSources.xml
-Backend/ssokdak/.idea/compiler.xml
-Backend/ssokdak/.idea/.gitignore
->>>>>>> front_main
+.ipynb_checkpoints
