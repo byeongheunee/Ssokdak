@@ -13,4 +13,4 @@ llm/
 *.onnx
 *.json
 *.wav
-.env
+*.env

@@ -1,9 +1,8 @@
-# main_gcp.py
-
 import os
 import time
 import json
 import gc
+import shutil
 import logging
 from datetime import datetime, timedelta, timezone
 from gcp_stt import GCPSTTClient
@@ -73,89 +72,110 @@ def main():
     tts = GCPTTSClient()
 
     critical_segments = []
-    processed_files = set()
     last_active_time = time.time()
     chat_log = []
 
     while True:
         audio_files, folder_path = get_sorted_audio_files("data")
-        new_files = [f for f in audio_files if f not in processed_files]
-
-        if new_files:
-            for fname in new_files:
-                audio_path = os.path.join(folder_path, fname)
-                logging.info(f"\n📥 새 오디오 처리: {fname}")
-
-                try:
-                    _, user_text = stt.run(audio_path)
-                    logging.info(f"[🗣️ STT 결과]: {user_text}")
-                    gc.collect()
-                except Exception as e:
-                    logging.warning(f"❌ STT 실패: {e}")
-                    continue
-
-                if not session_state["is_talking"]:
-                    if fuzzy_contains_wakeword(user_text, wakewords):
-                        session_state["is_talking"] = True
-                        logging.info("🎯 웨이크워드 감지됨 → 대화 시작")
-                    else:
-                        logging.debug("⏭️ 웨이크워드 미감지 → 무시")
-                        processed_files.add(fname)
-                        continue
-
-                full_response = chatbot.generate_response(user_text)
-                bot_text = extract_bot_response(full_response)
-                logging.info(f"[🤖 응답]: {bot_text}")
-                gc.collect()
-
-                processed_files.add(fname)
-                chat_log.append({"role": "user", "text": user_text})
-                chat_log.append({"role": "bot", "text": bot_text})
-                append_to_history(chat_log[-2:], history_path)
-                last_active_time = time.time()
-
-                log_entry = analyze_and_check(user_text, fname, emotion_analyzer)
-                if log_entry:
-                    logging.warning("🚨 감정/위험 감지됨 → 기록")
-                    critical_segments.append(log_entry)
-                else:
-                    logging.info("감정/위험 감지안됨")
-
-                try:
-                    tts_path = tts.synthesize(bot_text)
-                    if tts_path:
-                        logging.info(f"🔊 음성 저장 완료: {tts_path}")
-                    else:
-                        logging.warning("⚠️ TTS 반환 경로 없음")
-
-                except Exception as e:
-                    logging.warning(f"❌ TTS 실패: {e}")
-
-                if is_terminate_command(user_text):
-                    logging.info("🛑 종료 트리거 감지됨 → 종료")
-                    break
-        else:
+        if not audio_files:
             if session_state["is_talking"] and time.time() - last_active_time > 30:
                 logging.info("⏳ 30초 동안 입력 없음 → 자동 종료")
                 break
+            time.sleep(0.5)
+            continue
 
-        time.sleep(0.5)
+        for fname in audio_files:
+            audio_path = os.path.join(folder_path, fname)
+            logging.info(f"\n📥 새 오디오 처리: {fname}")
+            logging.info(f"📥 오디오 파일 불러오기: {audio_path}")
 
+            try:
+                _, user_text = stt.run(audio_path)
+                logging.info(f"[🗣️ STT 결과]: {user_text}")
+                gc.collect()
+            except Exception as e:
+                logging.warning(f"❌ STT 실패: {e}")
+                continue
+
+            # 🔍 웨이크워드 감지
+            if not session_state["is_talking"]:
+                if fuzzy_contains_wakeword(user_text, wakewords):
+                    session_state["is_talking"] = True
+                    logging.info("🎯 웨이크워드 감지됨 → 대화 시작")
+                else:
+                    logging.debug("⏭️ 웨이크워드 미감지 → 무시")
+                    os.remove(audio_path)
+                    logging.info(f"🧹 처리 완료 후 삭제: {audio_path}")
+                    continue
+
+            full_response = chatbot.generate_response(user_text)
+            bot_text = extract_bot_response(full_response)
+            logging.info(f"[🤖 응답]: {bot_text}")
+            gc.collect()
+
+            chat_log.append({"role": "user", "text": user_text})
+            chat_log.append({"role": "bot", "text": bot_text})
+            append_to_history(chat_log[-2:], history_path)
+            last_active_time = time.time()
+
+            # 🚨 감정/위험 분석
+            log_entry = analyze_and_check(user_text, fname, emotion_analyzer)
+            if log_entry:
+                logging.warning("🚨 감정/위험 감지됨 → 기록")
+                critical_segments.append(log_entry)
+            else:
+                logging.info("감정/위험 감지안됨")
+
+            # 🔊 TTS 생성 및 백업
+            try:
+                tts_path = tts.synthesize(bot_text)
+                if tts_path and os.path.exists(tts_path):
+                    records_dir = os.path.join("records", today)
+                    os.makedirs(records_dir, exist_ok=True)
+                    new_path = os.path.join(records_dir, os.path.basename(tts_path))
+                    shutil.move(tts_path, new_path)
+                    logging.info(f"📁 TTS 백업 완료 → {new_path}")
+                else:
+                    logging.warning("⚠️ TTS 반환 경로 없음")
+            except Exception as e:
+                logging.warning(f"❌ TTS 실패: {e}")
+
+            # ✅ 오디오 파일 삭제
+            os.remove(audio_path)
+            logging.info(f"🧹 처리 완료 후 삭제: {audio_path}")
+
+            if is_terminate_command(user_text):
+                logging.info("🛑 종료 트리거 감지됨 → 종료")
+                break
+
+    # 💾 전체 로그 저장
     end_time_str = datetime.now(KST).strftime("%H%M%S")
     session_path = os.path.join(save_dir, f"chat_{today}_{start_time_str}_{end_time_str}.json")
+    session_data = {
+        "session_id": f"{today}_{start_time_str}_{end_time_str}",
+        "chat": chat_log,
+    }
     with open(session_path, "w", encoding="utf-8") as f:
-        json.dump(chat_log, f, ensure_ascii=False, indent=2)
+        json.dump(session_data, f, ensure_ascii=False, indent=2)
     logging.info(f"💾 대화 세션 저장 완료: {session_path}")
 
+    # 위험 로그 저장
     if critical_segments:
         critical_path = os.path.join(save_dir, f"critical_segments_{today}_{start_time_str}.json")
         with open(critical_path, "w", encoding="utf-8") as f:
             json.dump(critical_segments, f, ensure_ascii=False, indent=2)
         logging.info(f"⚠️ 위험 로그 저장 완료: {critical_path}")
 
-    logging.info("\n✅ [완료] 전체 대화 종료 및 저장\n")
+    # 세션 종료 후 대화 초기화
     with open(history_path, "w", encoding="utf-8") as f:
         json.dump([], f, indent=2, ensure_ascii=False)
 
+    logging.info("\n✅ [완료] 전체 대화 종료 및 저장\n")
+    session_state["is_talking"] = False
+
 if __name__ == "__main__":
-    main()
+    try:
+        while True:
+            main()
+    except KeyboardInterrupt:
+        print("\n🛑 강제 종료됨")

@@ -9,10 +9,9 @@ from dotenv import load_dotenv
 
 
 load_dotenv(dotenv_path="ssokdak.env")
-
+genai.configure(api_key=os.getenv("GCP_API_KEY"))
 
 KST = timezone(timedelta(hours=9))
-genai.configure(api_key=os.getenv("GCP_API_KEY"))
 
 class GCPChatbot:
     def __init__(self, model_name="gemini-1.5-flash-latest", base_path=None, info_path=None):

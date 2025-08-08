@@ -21,7 +21,9 @@ class GCPTTSClient:
             name="ko-KR-Wavenet-A"
         )
         audio_config = texttospeech.AudioConfig(
-            audio_encoding=texttospeech.AudioEncoding.LINEAR16
+            audio_encoding=texttospeech.AudioEncoding.LINEAR16,
+            pitch=1.5,              # 음 높이
+            speaking_rate=1.1      # 속도 
         )
 
         logging.info("🎙️ TTS 생성 중...")

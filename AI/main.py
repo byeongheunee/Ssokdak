@@ -7,7 +7,7 @@ from stt_module import CustomWhisper, load_single_wakeword, fuzzy_contains_wakew
 from llm_module import LLMChat
 from emotion_analyzer import EmotionAnalyzer
 from finalizer import analyze_and_check
-from tts_module import XTTSGenerator  # ✅ TTS 모듈 추가
+from tts_module import XTTSGenerator
 import warnings
 import logging
 import sys
@@ -90,8 +90,7 @@ def main():
     llm.reset()
 
     emotion_analyzer = EmotionAnalyzer(model_dir="./emotion_model")
-    
-    
+    tts = None
     critical_segments = []
     processed_files = set()
     last_active_time = time.time()
@@ -144,10 +143,13 @@ def main():
                     logging.info("감정/위험 감지안됨")
 
                 # ✅ TTS 실행
-                tts = XTTSGenerator(model_dir="./tts_model", speaker_wav="IU.wav")
+                if tts is None:
+                    tts = XTTSGenerator(model_dir="./tts_model", speaker_wav="IU.wav")
+                    logging.info("✅ TTS 모델 초기화 완료")
                 tts_text = extract_bot_response(response)
                 tts_path = tts.synthesize(tts_text)
                 logging.info(f"🔊 TTS 생성 완료 → {tts_path}")
+                del tts
                 torch.cuda.empty_cache()
                 gc.collect()
 
@@ -155,9 +157,42 @@ def main():
                     logging.info("🛑 종료 트리거 감지됨 → 종료")
                     break
         else:
-            if session_state["is_talking"] and time.time() - last_active_time > 30:
-                logging.info(f"⏳ 30초 동안 입력 없음 → 자동 종료")
+            if is_terminate_command(user_text):
+                logging.info("🛑 종료 트리거 감지됨 → 종료")
+
+                # 전체 감정 분석
+                converted_log = [{"speaker": "유저" if log["role"] == "user" else "봇", "text": log["text"]} for log in chat_log]
+                summary_emotion, score, _ = emotion_analyzer.analyze_conversations(converted_log, speaker="유저")
+
+                # 세션 로그 저장
+                end_time_str = datetime.now(KST).strftime("%H%M%S")
+                session_path = os.path.join(save_dir, f"chat_{today}_{start_time_str}_{end_time_str}.json")
+                session_data = {
+                "session_id": f"{today}_{start_time_str}_{end_time_str}",
+                "chat": chat_log,
+                "emotion_summary": {
+                    "label": summary_emotion,
+                    "score": round(score, 3)
+                    }
+                }
+                with open(session_path, "w", encoding="utf-8") as f:
+                    json.dump(session_data, f, ensure_ascii=False, indent=2)
+                logging.info(f"💾 대화 세션 저장 완료: {session_path}")
+
+                # 위험 로그 저장
+                if critical_segments:
+                    critical_path = os.path.join(save_dir, f"critical_segments_{today}_{start_time_str}.json")
+                with open(critical_path, "w", encoding="utf-8") as f:
+                    json.dump(critical_segments, f, ensure_ascii=False, indent=2)
+                logging.info(f"⚠️ 위험 로그 저장 완료: {critical_path}")
+
+                # 히스토리 초기화
+                with open(history_path, "w", encoding="utf-8") as f:
+                    json.dump([], f, indent=2, ensure_ascii=False)
+
+                logging.info("\n✅ [완료] 전체 대화 종료 및 저장\n")
                 break
+
 
         time.sleep(0.5)
 
