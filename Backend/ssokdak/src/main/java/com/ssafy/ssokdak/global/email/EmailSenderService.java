@@ -1,7 +1,9 @@
 package com.ssafy.ssokdak.global.email;
 
 import jakarta.mail.MessagingException;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeUtility;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,6 +11,8 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+
+import java.io.UnsupportedEncodingException;
 
 @Slf4j
 @Service
@@ -42,25 +46,24 @@ public class EmailSenderService {
             log.error("HTML 이메일 발송 실패, 텍스트로 재시도: {}", e.getMessage());
             // 폴백: HTML 실패 시 텍스트 이메일
             sendEmail(to, "[" + appName + "] 이메일 인증코드",
-                    "인증코드: " + verificationCode + "\n5분 이내에 입력해주세요.");
+                    "인증코드: " + verificationCode + "\n3분 이내에 입력해주세요.");
         }
     }
 
     // HTML 이메일 발송 공통 메서드
-    private void sendHtmlEmail(String to, String subject, String htmlContent) throws MessagingException {
+    private void sendHtmlEmail(String to, String subject, String htmlContent) throws MessagingException, UnsupportedEncodingException {
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
         helper.setTo(to);
-        helper.setSubject(subject);
+        helper.setSubject(MimeUtility.encodeText(subject, "UTF-8", "B"));
         helper.setText(htmlContent, true);
-        helper.setFrom(appName + " <noreply@ssokdak.com>");
+        helper.setFrom(new InternetAddress("noreply@ssokdak.com", appName, "UTF-8"));
 
         mailSender.send(message);
     }
 
     private String createVerificationEmailContent(String verificationCode) {
-        String appName = "쏙닥";
         return """
     <!DOCTYPE html>
     <html lang="ko">
@@ -145,7 +148,7 @@ public class EmailSenderService {
     </table>
     </body>
     </html>
-    """.formatted(appName, verificationCode);
+    """.formatted(this.appName, verificationCode);
     }
 
 }
