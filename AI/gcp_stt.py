@@ -1,3 +1,22 @@
+# gcp_stt_module.py
+
+import os
+import time
+import logging
+from google.cloud import speech
+
+class GCPSTTClient:
+    def __init__(self):
+        self.model = speech.SpeechClient()
+        self.wakewords = []
+
+    def set_model(self, model_name):
+        logging.info(f"✅ GCP STT 클라이언트 준비 완료")
+
+    def set_wakewords(self, wakewords):
+        self.wakewords = wakewords
+        logging.info(f"✅ 웨이크워드 설정: {self.wakewords}")
+
     def run(self, audio_path, language="ko-KR"):
         logging.info(f"📥 오디오 파일 불러오기: {audio_path}")
         start = time.time()
@@ -30,7 +49,7 @@
         return dic_list, result_text
 
         # ============================
-        # Whisper 로컬 모델
+        # 💡 Whisper 로컬 모델로 대체하고 싶다면 아래처럼 사용
         # from faster_whisper import WhisperModel
         #
         # model = WhisperModel("base", device="cpu")
