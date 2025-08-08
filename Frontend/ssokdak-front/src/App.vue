@@ -10,7 +10,7 @@ import Header from './components/Header.vue'
 import Settings from './components/Settings.vue'
 
 const currentPage = ref('main') // 'main', 'login', 'signup', 'signup-step2', 'child-info', 'dashboard'
-const isLoggedIn = ref(true) // 로그인 상태 관리 (테스트용 true)
+const isLoggedIn = ref(false) // 로그인 상태를 false로 변경 (로그아웃 상태)
 const pageKey = ref(0) // 페이지 강제 리렌더링을 위한 키
 
 const showLoginPage = () => {

@@ -155,11 +155,13 @@ export default {
 }
 
 .input-group {
-  width: 100%;
+  width: 80%;
+  margin-left: auto;
+  margin-right: auto;
 }
 
  .login-input {
-   width: 80%;
+   width: 100%;
    height: 48px;
    padding: 0 1.5rem;
    border: 1px solid #e0e0e0;
