@@ -326,6 +326,11 @@ export default {
       console.log('MainPage에서 네비게이션 이벤트 발생:', pageName)
       this.$emit('navigateToPage', pageName)
     },
+    handleLogout() {
+      // 로그아웃 이벤트 처리
+      console.log('MainPage에서 로그아웃 이벤트 발생')
+      this.$emit('logout')
+    },
     scrollToPage(pageIndex) {
       if (pageIndex >= 0 && pageIndex < this.pages?.length) {
         // 부드러운 전환을 위한 CSS 애니메이션 적용

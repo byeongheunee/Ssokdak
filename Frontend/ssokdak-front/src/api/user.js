@@ -12,7 +12,8 @@ export function login(loginData) {
 
 // 로그아웃 API
 export function logout() {
-  return api.post('/api/users/logout');
+  const refreshToken = localStorage.getItem('refreshToken');
+  return api.post('/api/users/logout', { refreshToken });
 }
 
 // 토큰 갱신 API
@@ -33,12 +34,12 @@ export function verifyEmail(email, code) {
 
 // 비밀번호 재설정 이메일 발송
 export function sendPasswordResetEmail(email) {
-  return api.post('/api/users/password-reset/email', { email });
+  return api.post('/api/users/password-reset/send', { email });
 }
 
 // 비밀번호 재설정
-export function resetPassword(token, newPassword) {
-  return api.post('/api/users/password-reset', { token, newPassword });
+export function resetPassword(email, newPassword) {
+  return api.post('/api/users/password-reset', { email, newPassword });
 }
 
 // 사용자 정보 조회
@@ -53,5 +54,80 @@ export function updateUserInfo(userData) {
 
 // 비밀번호 변경
 export function changePassword(passwordData) {
-  return api.put('/api/users/password', passwordData);
+  return api.put('/api/users/me/password', passwordData);
 }
+
+// 이메일 중복 체크
+export function checkEmail(email) {
+  return api.post('/api/users/email-check', { email });
+}
+
+// 닉네임 중복 체크
+export function checkNickname(nickname) {
+  return api.post('/api/users/nickname-check', { nickname });
+}
+
+// ===== 자녀 관련 API =====
+
+// 자녀 등록
+export function createChild(childData) {
+  return api.post('/api/children', childData);
+}
+
+// 자녀 목록 조회
+export function getChildren() {
+  return api.get('/api/children');
+}
+
+// 자녀 상세 정보 조회
+export function getChildDetail(childId) {
+  return api.get(`/api/children/${childId}`);
+}
+
+// 자녀 정보 수정
+export function updateChild(childId, childData) {
+  return api.put(`/api/children/${childId}`, childData);
+}
+
+// 자녀 삭제
+export function deleteChild(childId) {
+  return api.delete(`/api/children/${childId}`);
+}
+
+// 자녀 성향 추가
+export function addChildDescription(childId, content) {
+  return api.post(`/api/children/${childId}/descriptions`, { content });
+}
+
+// 자녀 성향 목록 조회
+export function getChildDescriptions(childId) {
+  return api.get(`/api/children/${childId}/descriptions`);
+}
+
+// 자녀 성향 수정
+export function updateChildDescription(descriptionId, content) {
+  return api.put(`/api/children/descriptions/${descriptionId}`, { content });
+}
+
+// 감지어 등록
+export function addDetectWord(childId, word) {
+  return api.post(`/api/children/${childId}/detect-words`, { word });
+}
+
+// 감지어 목록 조회
+export function getDetectWords(childId) {
+  return api.get(`/api/children/${childId}/detect-words`);
+}
+
+// 감지어 삭제
+export function deleteDetectWord(childId, detectWordId) {
+  return api.delete(`/api/children/detect-words/${detectWordId}`);
+}
+
+// 자녀 프로필 이미지 조회
+export function getChildProfileImage(childId) {
+  // 프로필 이미지를 가져오는 API 엔드포인트에 맞게 수정하세요.
+  // 예시: `/api/children/${childId}/profile-image`
+  return api.get(`/api/children/${childId}/profile-image`);
+}
+

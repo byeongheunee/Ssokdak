@@ -90,6 +90,7 @@
 
 <script>
 import Header from './Header.vue'
+import { signup } from '../api/user'
 
 export default {
   name: 'SignupStep2',
@@ -160,13 +161,36 @@ export default {
         this.passwordConfirmError = false
       }
     },
-    handleSubmit() {
+    async handleSubmit() {
       if (this.canSubmit) {
-        console.log('회원가입 데이터:', this.signupData)
-        // 여기에 실제 회원가입 API 호출 로직 추가
-        alert('회원가입이 완료되었습니다!')
-        // 로그인 페이지나 메인페이지로 이동
-        this.$emit('show-login')
+        try {
+          console.log('회원가입 데이터:', this.signupData)
+          
+          // 백엔드 API 형식에 맞게 데이터 변환 (name -> nickname)
+          const signupData = {
+            email: this.signupData.email,
+            password: this.signupData.password,
+            nickname: this.signupData.name // name을 nickname으로 변환
+          }
+          
+          const response = await signup(signupData)
+          console.log('회원가입 성공:', response.data)
+          alert('회원가입이 완료되었습니다!')
+          this.$emit('show-login')
+        } catch (error) {
+          console.error('회원가입 실패:', error)
+          let errorMessage = '회원가입에 실패했습니다.'
+          
+          if (error.response?.data?.message) {
+            errorMessage = error.response.data.message
+          } else if (error.response?.status === 409) {
+            errorMessage = '이미 존재하는 이메일입니다.'
+          } else if (error.response?.status === 400) {
+            errorMessage = '입력 정보를 확인해주세요.'
+          }
+          
+          alert(errorMessage)
+        }
       }
     }
   }

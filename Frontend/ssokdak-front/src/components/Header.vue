@@ -53,7 +53,7 @@
         <!-- 로그인 상태 사용자 정보 -->
         <template v-else>
           <div class="logout-text">
-            <span class="logout-label">로그아웃</span>
+            <span class="logout-label" @click="handleLogout" style="cursor: pointer;">로그아웃</span>
             <div class="user-info" @click="navigateToSettings">
               <span class="user-name">{{ userName }}님</span>
               <div class="user-icon">
@@ -98,6 +98,9 @@ export default {
     },
     navigateToSettings() {
       this.$emit('navigateToPage', 'settings')
+    },
+    handleLogout() {
+      this.$emit('logout')
     }
   },
   computed: {

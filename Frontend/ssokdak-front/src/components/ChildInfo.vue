@@ -1,18 +1,24 @@
 <template>
   <div class="child-info-page">
     <!-- Header Component -->
-    <Header :isLoggedIn="true" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
+    <Header :isLoggedIn="true" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
     
     <!-- Main Content -->
     <div class="main-container">
       <!-- Page Title -->
       <div class="page-title">
-        <h1>안녕하세요, 김싸피님!</h1>
+        <h1>안녕하세요, 부모님!</h1>
         <div class="title-underline"></div>
       </div>
       
+      <!-- Loading State -->
+      <div v-if="isLoading" class="loading-container">
+        <div class="loading-spinner"></div>
+        <p>자녀 정보를 불러오는 중...</p>
+      </div>
+      
       <!-- Content Section - No Children -->
-      <div v-if="!hasChildInfo" class="content-section">
+      <div v-else-if="!hasChildInfo" class="content-section">
         <!-- Angel Image -->
         <div class="angel-image-container">
           <img src="/images/baby_angel.png" alt="Baby Angel" class="angel-image" />
@@ -37,36 +43,35 @@
           <!-- Existing Children Cards -->
           <div 
             v-for="child in paginatedChildren" 
-            :key="child.id" 
+            :key="child.childId" 
             class="child-card"
           >
             <div class="card-header">
-              <div class="card-menu" :class="{ active: showCardMenu === child.id }" @click.stop="toggleCardMenu(child.id)">
+              <div class="card-menu" :class="{ active: showCardMenu === child.childId }" @click.stop="toggleCardMenu(child.childId)">
                 <span></span>
                 <span></span>
                 <span></span>
               </div>
               
               <!-- 수정/삭제 메뉴 -->
-              <div v-if="showCardMenu === child.id" class="card-actions" @click.stop>
+              <div v-if="showCardMenu === child.childId" class="card-actions" @click.stop>
                 <button class="action-btn edit-btn" @click="editChild(child)">수정</button>
-                <button class="action-btn delete-btn" @click="deleteChild(child.id)">삭제</button>
+                <button class="action-btn delete-btn" @click="deleteChild(child.childId)">삭제</button>
               </div>
             </div>
             
-            <div class="card-content" @click="goToDashboard(child.id)">
+            <div class="card-content" @click="goToDashboard(child.childId)">
               <!-- Child Profile Image -->
               <div class="child-image-container">
-                <img :src="child.profileImage" :alt="child.name" class="child-image" />
+                <img :src="child.profileImagePath || 'https://via.placeholder.com/150/FFB6C1/FFFFFF?text=' + child.childName" :alt="child.childName" class="child-image" />
               </div>
               
               <!-- Child Name -->
-              <h3 class="child-name">{{ child.name }}</h3>
+              <h3 class="child-name">{{ child.childName }}</h3>
               
               <!-- Child Info -->
               <div class="child-info">
-                <p class="wake-word">등록 인형 : {{ child.wakeWord }}</p>
-                <p class="detection-keywords">감지어 : {{ child.keywords.join(' / ') }}</p>
+                <p class="wake-word">시동어 : {{ child.wakeWord }}</p>
               </div>
             </div>
           </div>
@@ -147,25 +152,25 @@
             <!-- Name Input -->
             <div class="input-group">
               <label>이름</label>
-              <input v-model="childInfo.name" type="text" placeholder="아이 이름을 입력하세요" />
+              <input v-model="childInfo.childName" type="text" placeholder="아이 이름을 입력하세요" />
             </div>
 
             <!-- Age and Gender -->
             <div class="age-gender-container">
               <div class="input-group half">
-                <label>나이</label>
-                <input v-model="childInfo.age" type="number" placeholder="세" />
+                <label>생년월일</label>
+                <input v-model="childInfo.birth" type="date" />
               </div>
               <div class="input-group half">
                 <label>성별</label>
                 <div class="gender-buttons">
                   <button 
-                    :class="['gender-btn', { active: childInfo.gender === 'male' }]"
-                    @click="childInfo.gender = 'male'"
+                    :class="['gender-btn', { active: childInfo.gender === 'MALE' }]"
+                    @click="childInfo.gender = 'MALE'"
                   >남</button>
                   <button 
-                    :class="['gender-btn', { active: childInfo.gender === 'female' }]"
-                    @click="childInfo.gender = 'female'"
+                    :class="['gender-btn', { active: childInfo.gender === 'FEMALE' }]"
+                    @click="childInfo.gender = 'FEMALE'"
                   >여</button>
                 </div>
               </div>
@@ -174,7 +179,7 @@
             <!-- Personality -->
             <div class="input-group">
               <label>성향</label>
-              <textarea v-model="childInfo.personality" placeholder="아이의 성향을 입력하세요"></textarea>
+              <textarea v-model="childInfo.descriptions" placeholder="아이의 성향을 입력하세요"></textarea>
             </div>
           </div>
         </div>
@@ -184,18 +189,18 @@
           <div class="info-section">
             <h3 class="section-title">{{ isEditMode ? '아기 정보 수정하기' : '인형 정보 등록' }}</h3>
 
-                        <!-- Serial Number -->
+            <!-- Serial Number -->
             <div class="input-group">
               <div class="title-input-row">
                 <label class="field-title">시리얼 넘버</label>
                 <div class="serial-input-container">
-                  <input v-model="deviceInfo.serialNumber" type="text" placeholder="시리얼 넘버를 입력하세요" />
+                  <input v-model="deviceInfo.deviceSerialNumber" type="text" placeholder="시리얼 넘버를 입력하세요" />
                   <button class="lookup-btn">조회</button>
                 </div>
               </div>
             </div>
 
-            <!-- Calling Name -->
+            <!-- Wake Word -->
             <div class="input-group">
               <div class="title-input-row">
                 <label class="field-title">시동어</label>
@@ -225,7 +230,7 @@
                     :key="index" 
                     class="keyword-tag"
                   >
-                    {{ keyword }}
+                    {{ keyword.word }}
                     <button @click="removeKeyword(index)" class="remove-btn">×</button>
                   </span>
                 </div>
@@ -240,8 +245,8 @@
 
             <!-- Save Button -->
             <div class="modal-actions">
-              <button class="save-button" @click="saveChildInfo">
-                {{ isEditMode ? '수정' : '저장' }}
+              <button class="save-button" @click="saveChildInfo" :disabled="isSaving">
+                {{ isSaving ? '저장 중...' : (isEditMode ? '수정' : '저장') }}
               </button>
             </div>
           </div>
@@ -256,6 +261,7 @@
 
 <script>
 import Header from './Header.vue'
+import { getChildren, createChild, updateChild, deleteChild, addDetectWord, getDetectWords, getChildDetail, getChildDescriptions, getChildProfileImage, deleteDetectWord  } from '../api/user'
 
 export default {
   name: 'ChildInfo',
@@ -264,74 +270,41 @@ export default {
   },
   data() {
     return {
-      // 향후 아기 정보 상태 관리를 위한 데이터
-      hasChildInfo: true, // 테스트를 위해 true로 설정
-      childrenList: [
-        {
-          id: 1,
-          name: '김싸피',
-          profileImage: 'https://via.placeholder.com/150/FFB6C1/FFFFFF?text=김싸피',
-          wakeWord: '해피',
-          keywords: ['힘듦', '상처']
-        },
-        {
-          id: 2,
-          name: '김이진',
-          profileImage: 'https://via.placeholder.com/150/87CEEB/FFFFFF?text=김이진',
-          wakeWord: '포키',
-          keywords: ['엄마', '아빠']
-        },
-        {
-          id: 3,
-          name: '김민수',
-          profileImage: 'https://via.placeholder.com/150/98FB98/FFFFFF?text=김민수',
-          wakeWord: '바니',
-          keywords: ['놀이', '친구']
-        },
-        {
-          id: 4,
-          name: '김유진',
-          profileImage: 'https://via.placeholder.com/150/DDA0DD/FFFFFF?text=김유진',
-          wakeWord: '코코',
-          keywords: ['학교', '숙제']
-        },
-        {
-          id: 5,
-          name: '김하늘',
-          profileImage: 'https://via.placeholder.com/150/F0E68C/FFFFFF?text=김하늘',
-          wakeWord: '스타',
-          keywords: ['꿈', '희망']
-        }
-      ],
+      // 자녀 정보 상태
+      hasChildInfo: false,
+      childrenList: [],
+      isLoading: true,
       
       // 모달 관련 데이터
       showModal: false,
       profileImageUrl: '',
       isEditMode: false,
       editingChildId: null,
-      showCardMenu: null, // 어떤 카드의 메뉴가 열려있는지 추적
+      showCardMenu: null,
+      isSaving: false,
       
       // 아기 정보 폼 데이터
       childInfo: {
-        name: '',
-        age: '',
+        childName: '',
+        birth: '',
         gender: '',
-        personality: ''
+        descriptions: ''
       },
       
       // 디바이스 정보 폼 데이터
       deviceInfo: {
-        serialNumber: '',
+        deviceSerialNumber: '',
         wakeWord: ''
       },
       
-      // 관심어 관련 데이터
+      // 감지어 관련 데이터
       newKeyword: '',
-      selectedKeywords: ['엄마', '아빠', '밥', '엄마'],
+      selectedKeywords: [],
+      detectWordObjects: [],
       
       // 페이지네이션 관련 데이터
       currentPage: 1,
-      itemsPerPage: 3 // 페이지당 3개씩
+      itemsPerPage: 3
     }
   },
   computed: {
@@ -343,7 +316,12 @@ export default {
     },
     // 전체 페이지 수
     totalPages() {
-      return Math.ceil(this.childrenList.length / this.itemsPerPage)
+      const basePages = Math.ceil(this.childrenList.length / this.itemsPerPage)
+      // 자녀 수가 itemsPerPage의 배수일 때 추가 페이지를 생성하여 "추가 등록" 카드가 항상 보이도록 함
+      if (this.childrenList.length > 0 && this.childrenList.length % this.itemsPerPage === 0) {
+        return basePages + 1
+      }
+      return basePages
     },
     // 이전 페이지 버튼 활성화 여부
     hasPreviousPage() {
@@ -355,19 +333,53 @@ export default {
     },
     // 현재 페이지에 "추가 등록" 카드를 표시할지 여부
     showAddCard() {
-      // 마지막 페이지에만 표시하고, 현재 페이지의 아기 수가 3개 미만일 때만 표시
       return this.currentPage === this.totalPages && this.paginatedChildren.length < this.itemsPerPage
     }
   },
-  mounted() {
+  async mounted() {
     // 클릭 외부 영역에서 메뉴 닫기
     document.addEventListener('click', this.handleClickOutside)
+    
+    // 자녀 정보 로드
+    await this.loadChildren()
   },
   beforeUnmount() {
     // 이벤트 리스너 제거
     document.removeEventListener('click', this.handleClickOutside)
   },
   methods: {
+    // 자녀 목록 로드
+    async loadChildren() {
+      try {
+        this.isLoading = true
+        const response = await getChildren()
+        console.log('자녀 목록 로드 성공:', response.data)
+        
+        this.childrenList = response.data
+        this.hasChildInfo = this.childrenList.length > 0
+        
+        // 각 자녀의 감지어 로드
+        for (let child of this.childrenList) {
+          try {
+            const detectWordsResponse = await getDetectWords(child.childId)
+            child.detectWords = detectWordsResponse.data.map(word => ({
+              word: word.word,
+              detectWordId: word.detectWordId
+            }));
+          } catch (error) {
+            console.error('감지어 로드 실패:', error)
+            child.detectWords = []
+          }
+        }
+      } catch (error) {
+        console.error('자녀 목록 로드 실패:', error)
+        this.childrenList = []
+        this.hasChildInfo = false
+      } finally {
+        this.isLoading = false
+      }
+    },
+
     handleClickOutside(event) {
       // 카드 메뉴 외부 클릭 시 메뉴 닫기
       if (!event.target.closest('.card-menu') && !event.target.closest('.card-actions')) {
@@ -391,6 +403,10 @@ export default {
       // 회원가입 처리
       console.log('Signup clicked')
     },
+    handleLogout() {
+      // 로그아웃 처리
+      this.$emit('logout')
+    },
     handleRegister() {
       // 새 아기 등록 버튼 클릭 시 모달 열기
       this.isEditMode = false
@@ -408,44 +424,74 @@ export default {
       // 카드 메뉴 토글
       this.showCardMenu = this.showCardMenu === childId ? null : childId
     },
-    editChild(child) {
+    async editChild(child) {
       // 아기 정보 수정
       this.isEditMode = true
-      this.editingChildId = child.id
+      this.editingChildId = child.childId
       
-      // 기존 정보로 폼 채우기
-      this.childInfo = {
-        name: child.name,
-        age: child.age || '',
-        gender: child.gender || '',
-        personality: child.personality || ''
+      try {
+        // 백엔드에서 상세 정보 가져오기
+        const [childDetailResponse, detectWordsResponse, descriptionsResponse, profileImageResponse] = await Promise.all([
+          getChildDetail(child.childId),
+          getDetectWords(child.childId),
+          getChildDescriptions(child.childId),
+          getChildProfileImage(child.childId)
+        ])
+        
+        const childDetail = childDetailResponse.data
+        const detectWords = detectWordsResponse.data
+        const descriptions = descriptionsResponse.data
+        const profileImageUrl = profileImageResponse.data
+        
+        // 기존 정보로 폼 채우기
+        this.childInfo = {
+          childName: childDetail.childName,
+          birth: childDetail.birth || '',
+          gender: childDetail.gender || '',
+          descriptions: descriptions.length > 0 ? descriptions[0].content : ''
+        }
+        this.deviceInfo = {
+          deviceSerialNumber: childDetail.deviceSerialNumber || '',
+          wakeWord: childDetail.wakeWord
+        }
+        this.detectWordObjects = Array.isArray(detectWords) ? detectWords : [] // 전체 객체 저장, 배열이 아닐 경우 빈 배열로 초기화
+        this.selectedKeywords = (Array.isArray(detectWords) ? detectWords : []).map(word => ({
+          word: word.word,
+          detectWordId: word.detectWordId
+        }));
+        this.profileImageUrl = profileImageUrl || childDetail.profileImagePath
+        
+        // 메뉴 닫고 모달 열기
+        this.showCardMenu = null
+        this.showModal = true
+      } catch (error) {
+        console.error('아기 상세 정보 로드 실패:', error)
+        alert('아기 정보를 불러오는데 실패했습니다.')
+        this.showCardMenu = null
       }
-      this.deviceInfo = {
-        serialNumber: child.serialNumber || '',
-        wakeWord: child.wakeWord
-      }
-      this.selectedKeywords = [...child.keywords]
-      this.profileImageUrl = child.profileImage
-      
-      // 메뉴 닫고 모달 열기
-      this.showCardMenu = null
-      this.showModal = true
     },
-    deleteChild(childId) {
+    async deleteChild(childId) {
       // 아기 정보 삭제 확인
       if (confirm('정말로 이 아기 정보를 삭제하시겠습니까?')) {
-        this.childrenList = this.childrenList.filter(child => child.id !== childId)
-        this.showCardMenu = null
-        
-        // 모든 아기 정보가 삭제되면 hasChildInfo를 false로 변경
-        if (this.childrenList.length === 0) {
-          this.hasChildInfo = false
-        } else {
-          // 삭제 후 현재 페이지에 아이템이 없으면 이전 페이지로 이동
-          const maxPage = Math.ceil(this.childrenList.length / this.itemsPerPage)
-          if (this.currentPage > maxPage) {
-            this.currentPage = maxPage
+        try {
+          await deleteChild(childId)
+          this.childrenList = this.childrenList.filter(child => child.childId !== childId)
+          this.showCardMenu = null
+          
+          // 모든 아기 정보가 삭제되면 hasChildInfo를 false로 변경
+          if (this.childrenList.length === 0) {
+            this.hasChildInfo = false
+          } else {
+            // 삭제 후 현재 페이지에 아이템이 없으면 이전 페이지로 이동
+            const maxPage = Math.ceil(this.childrenList.length / this.itemsPerPage)
+            if (this.currentPage > maxPage) {
+              this.currentPage = maxPage
+            }
           }
+          alert('아기 정보가 삭제되었습니다!')
+        } catch (error) {
+          console.error('아기 정보 삭제 실패:', error)
+          alert('아기 정보 삭제에 실패했습니다.')
         }
       }
     },
@@ -476,18 +522,19 @@ export default {
     resetForm() {
       // 폼 데이터 초기화
       this.childInfo = {
-        name: '',
-        age: '',
+        childName: '',
+        birth: '',
         gender: '',
-        personality: ''
+        descriptions: ''
       }
       this.deviceInfo = {
-        serialNumber: '',
+        deviceSerialNumber: '',
         wakeWord: ''
       }
       this.profileImageUrl = ''
       this.newKeyword = ''
-      this.selectedKeywords = ['엄마', '아빠', '밥', '엄마']
+      this.selectedKeywords = []
+      this.detectWordObjects = []
     },
     selectProfileImage() {
       // 프로필 이미지 선택
@@ -504,52 +551,96 @@ export default {
         reader.readAsDataURL(file)
       }
     },
-    addKeyword() {
-      // 관심어 추가
-      if (this.newKeyword.trim() && !this.selectedKeywords.includes(this.newKeyword.trim())) {
-        this.selectedKeywords.push(this.newKeyword.trim())
-        this.newKeyword = ''
+    async addKeyword() {
+      if (this.newKeyword.trim() && !this.selectedKeywords.some(kw => kw.word === this.newKeyword.trim())) {
+        try {
+          // API 호출
+          const response = await addDetectWord(this.editingChildId, this.newKeyword.trim());
+          
+          // API 응답 데이터(추가된 감지어 객체)를 로컬 배열에 추가
+          const addedKeyword = response.data; // 응답이 단일 객체라고 가정
+          
+          this.selectedKeywords.push({
+            word: addedKeyword.word,
+            detectWordId: addedKeyword.detectWordId
+          });
+          
+          // 입력 필드 초기화
+          this.newKeyword = '';
+          
+        } catch (error) {
+          console.error('감지어 등록 실패:', error);
+          alert('감지어 등록에 실패했습니다.');
+        }
       }
     },
-    removeKeyword(index) {
+    async removeKeyword(index) {
       // 관심어 제거
-      this.selectedKeywords.splice(index, 1)
-    },
-    saveChildInfo() {
-      // 아기 정보 저장
-      const childData = {
-        ...this.childInfo,
-        ...this.deviceInfo,
-        profileImage: this.profileImageUrl,
-        keywords: this.selectedKeywords
+      const keywordToRemove = this.selectedKeywords[index]
+      
+      // detectWordObjects가 undefined인 경우를 방지
+      if (!this.detectWordObjects || !Array.isArray(this.detectWordObjects)) {
+        this.detectWordObjects = []
       }
       
-      if (this.isEditMode && this.editingChildId) {
-        // 기존 아기 정보 수정
-        const index = this.childrenList.findIndex(child => child.id === this.editingChildId)
-        if (index !== -1) {
-          this.childrenList[index] = {
-            ...this.childrenList[index],
-            ...childData
+      const detectWordObject = this.detectWordObjects.find(obj => obj.word === keywordToRemove)
+      
+      if (detectWordObject && detectWordObject.detectWordId) {
+        try {
+          if (confirm('정말로 이 감지어를 삭제하시겠습니까?')) {
+            // API 호출하여 감지어 삭제
+            await deleteDetectWord(this.editingChildId, detectWordObject.detectWordId)
+            
+            // 성공 시 로컬 배열에서 제거
+            this.selectedKeywords.splice(index, 1)
+            this.detectWordObjects = this.detectWordObjects.filter(obj => obj.detectWordId !== detectWordObject.detectWordId)
+            alert('감지어가 삭제되었습니다.')
           }
+        } catch (error) {
+          console.error('감지어 삭제 실패:', error)
+          alert('감지어 삭제에 실패했습니다.')
         }
-        alert('아기 정보가 수정되었습니다!')
       } else {
-        // 새 아기 정보 추가
-        const newChild = {
-          id: Date.now(), // 임시 ID 생성
-          ...childData
+        // detectWordId가 없는 경우 (새로 추가된 키워드 등) 로컬에서만 제거
+        if (confirm('정말로 이 감지어를 삭제하시겠습니까?')) {
+          this.selectedKeywords.splice(index, 1)
+          this.detectWordObjects = this.detectWordObjects.filter(obj => obj.word !== keywordToRemove)
+          alert('감지어가 삭제되었습니다.')
         }
-        this.childrenList.push(newChild)
-        this.hasChildInfo = true
-        
-        // 새로 추가된 아기가 있는 페이지로 이동
-        const newChildPage = Math.ceil(this.childrenList.length / this.itemsPerPage)
-        this.currentPage = newChildPage
-        
-        alert('아기 정보가 저장되었습니다!')
       }
-      
+    },
+    async saveChildInfo() {
+      // 아기 정보 저장
+      this.isSaving = true
+      try {
+        if (this.isEditMode && this.editingChildId) {
+          // 기존 아기 정보 수정
+          await updateChild(this.editingChildId, {
+            ...this.childInfo,
+            ...this.deviceInfo,
+            profileImage: this.profileImageUrl,
+            detectWords: this.selectedKeywords
+          })
+          alert('아기 정보가 수정되었습니다!')
+        } else {
+          // 새 아기 정보 추가
+          const response = await createChild({
+            ...this.childInfo,
+            ...this.deviceInfo,
+            profileImage: this.profileImageUrl,
+            detectWords: this.selectedKeywords
+          })
+          this.childrenList.push(response.data)
+          this.hasChildInfo = true
+          this.currentPage = Math.ceil(this.childrenList.length / this.itemsPerPage)
+          alert('아기 정보가 저장되었습니다!')
+        }
+      } catch (error) {
+        console.error('아기 정보 저장 실패:', error)
+        alert('아기 정보 저장에 실패했습니다.')
+      } finally {
+        this.isSaving = false
+      }
       this.closeModal()
     }
   }
@@ -1577,6 +1668,38 @@ export default {
   background: #0A3B6B;
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(7, 41, 78, 0.3);
+}
+
+.save-button:disabled {
+  background: #cccccc;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Loading Spinner */
+.loading-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 100px 20px;
+  text-align: center;
+}
+
+.loading-spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid #f3f3f3;
+  border-top: 4px solid #07294E;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 20px;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 
 /* Responsive Modal */

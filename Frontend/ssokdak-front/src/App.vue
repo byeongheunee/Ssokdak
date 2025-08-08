@@ -85,6 +85,23 @@ const handleSignup = () => {
   console.log('회원가입 요청')
   showSignupPage()
 }
+
+// 로그인 성공 처리
+const handleLoginSuccess = () => {
+  console.log('로그인 성공')
+  isLoggedIn.value = true
+  showMainPage()
+}
+
+// 로그아웃 처리
+const handleLogout = () => {
+  console.log('로그아웃')
+  localStorage.removeItem('accessToken')
+  localStorage.removeItem('refreshToken')
+  localStorage.removeItem('userInfo')
+  isLoggedIn.value = false
+  showMainPage()
+}
 </script>
 
 <template>
@@ -95,11 +112,13 @@ const handleSignup = () => {
       @show-login="showLoginPage"
       @show-signup="showSignupPage"
       @navigateToPage="handlePageNavigation"
+      @logout="handleLogout"
     />
     <LoginPage 
       v-if="currentPage === 'login'" 
       @navigate-to-main="showMainPage"
       @show-signup="showSignupPage"
+      @login-success="handleLoginSuccess"
     />
     <SignupPage 
       v-if="currentPage === 'signup'" 
@@ -126,6 +145,7 @@ const handleSignup = () => {
       @navigate="handleNavigation"
       @login="handleLogin"
       @signup="handleSignup"
+      @logout="handleLogout"
     />
   </div>
 </template>
