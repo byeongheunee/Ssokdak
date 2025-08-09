@@ -26,26 +26,6 @@
       <div v-if="nameError" class="error-message">*한글만 입력 가능합니다</div>
     </div>
 
-    <!-- 생년월일 -->
-    <div class="input-group">
-      <label class="input-label">생년월일</label>
-      <input 
-        type="text"
-        v-model="userInfo.birth"
-        class="info-input" 
-      />
-    </div>
-
-    <!-- 휴대폰 -->
-    <div class="input-group">
-      <label class="input-label">휴대폰번호</label>
-      <input 
-        type="text"
-        v-model="userInfo.phone"
-        class="info-input" 
-      />
-    </div>
-
     <!-- 프로모션 동의 -->
     <div class="input-group">
       <label class="input-label">프로모션 정보수신 동의</label>
@@ -82,15 +62,15 @@
 </template>
 
 <script>
+import axios from "axios"
+
 export default {
   name: 'UserInfoForm',
   data() {
     return {
       userInfo: {
-        name: '홍길동',
-        birth: '1999.01.01',
-        phone: '010-0000-0000',
-        email: 'hong@naver.com',
+        name: '',
+        email: '',
         promo: {
           phone: false,
           email: false
@@ -107,7 +87,23 @@ export default {
                !this.nameError
     }
   },
+  mounted() {
+    this.fetchUserInfo()
+  },
   methods: {
+    async fetchUserInfo() {
+      try {
+        const res = await axios.get("/api/users/me")
+        const data = res.data
+
+        this.userInfo = {
+          name: data.nickname,
+          email: data.email,
+        }
+      } catch (err) {
+        console.error("사용자 정보 불러오기 실패:", err)
+      }
+    },
     validateName() {
         // 한글만 허용하는 정규식
         const koreanRegex = /^[가-힣\s]*$/
@@ -117,13 +113,15 @@ export default {
             this.nameError = false
         }
     },
-    handleSubmit() {
+    async handleSubmit() {
       if (this.canSubmit) {
-        console.log('개인정보 데이터:', this.userInfo)
-        // 여기에 실제 개인정보 수정 API 호출 로직 추가
-        alert('개인정보 수정이 완료되었습니다!')
-        // 설정으로 이동
-        
+        try {
+          console.log('개인정보 데이터:', this.userInfo)
+          await axios.put("/api/users/me", this.userInfo)    // 업데이트 API 호출
+          alert('개인정보 수정이 완료되었습니다!')
+        } catch (err) {
+          console.error("개인정보 수정 실패:", err)
+        }
       }
     }
   }

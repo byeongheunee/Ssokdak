@@ -51,7 +51,7 @@
                     <p class="withdrawal-note">
                         회원 탈퇴 전, 필요한 데이터가 있다면 사전에 별도로 보관해 주세요.
                     </p>
-                    <button class="withdrawal-button">회원 탈퇴</button>
+                    <button class="withdrawal-button" @click="handleWithdrawal">회원 탈퇴</button>
                 </div>
             </ToggleItem>
         </div>
@@ -72,6 +72,14 @@ import FaqList from './FaqList.vue'
 
 export default {
     name: "Settings",
+    props: {
+        userName: {
+            type: String,
+            required: true,
+            default: "사용자"
+        }
+    },
+    emits: ["navigateToPage", "updateLoginState"], // App.vue로 이벤트 전달
     components: {
         Header,
         ToggleItem,
@@ -81,11 +89,6 @@ export default {
         QnAForm,
         FaqList
 
-    },
-    data() {
-        return {
-            userName: '이싸피'
-        }
     },
     methods: {
         handleNavigation(pageIndex) {
@@ -111,7 +114,35 @@ export default {
             console.log('Signup clicked')
             // 부모 컴포넌트(App.vue)로 회원가입 이벤트 전달
             this.$emit('signup')
-        }
+        },
+        async handleWithdrawal() {
+            const confirmDelete = confirm("정말 회원 탈퇴하시겠습니까? 탈퇴 후 데이터는 복구되지 않습니다.");
+            if (!confirmDelete) return;
+
+            try {
+                // 실제 API 호출
+                // await axios.delete('/api/users/me');
+                
+                // API 미연결
+                console.log("회원 탈퇴 API 호출");
+
+                alert("회원 탈퇴가 완료되었습니다.");
+
+                // ✅ 로그아웃 처리
+                localStorage.removeItem("accessToken");
+                localStorage.removeItem("refreshToken");
+
+                // ✅ App.vue에 로그인 상태 false로 변경 요청
+                this.$emit("updateLoginState", false);
+
+                // 🔹 App.vue에 메인 페이지 이동 요청
+                this.$emit("navigateToPage", "main");
+                 
+            } catch (err) {
+                console.error("회원 탈퇴 실패:", err)
+                alert("회원 탈퇴 처리 중 오류가 발생하였습니다.")
+            }
+        },
     }
 }
 </script>
@@ -184,17 +215,13 @@ export default {
     max-width: 700px;
     margin: 0 auto;
     padding: 2rem 1rem;
-}
-
-.withdrawal-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #222;
-  margin-bottom: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
 }
 
 .withdrawal-description {
-  font-size: 1.12rem;
+  font-size: 1.2rem;
   color: #444;
   margin-bottom: 1rem;
   line-height: 1.5;
@@ -206,11 +233,11 @@ export default {
   margin-bottom: 1rem;
   color: #333;
   line-height: 1.6;
-  font-size: 0.95rem;
+  font-size: 1rem;
 }
 
 .withdrawal-note {
-  font-size: 1.2rem;
+  font-size: 0.95rem;
   color: #666;
   margin-bottom: 2rem;
 }
@@ -222,14 +249,11 @@ export default {
   background-color: #FF7272;
   color: white;
   border: none;
+  outline: none;
   border-radius: 12px;
   box-shadow: 0 4px 6px rgba(0,0,0,0.1);
   cursor: pointer;
   transition: background-color 0.3s ease;
-}
-
-.withdrawal-button:hover {
-  background-color: #c85c56;
 }
 
 </style>

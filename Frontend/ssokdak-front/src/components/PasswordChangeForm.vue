@@ -6,7 +6,6 @@
             <input
               type="password"
               v-model="userInfo.currentPassword"
-              placeholder=""
               class="password-input"
               required
             />
@@ -17,9 +16,9 @@
             <input
               type="password"
               v-model="userInfo.newPassword"
-              placeholder=""
               class="password-input"
               required
+              @input="validatePasswordConfirm"
             />
         </div>
         <!-- 비밀번호 확인 -->
@@ -51,6 +50,8 @@
 </template>
 
 <script>
+import axios from 'axios'
+
 export default {
     name: "PasswordChangeForm",
     data() {
@@ -60,7 +61,7 @@ export default {
                 newPassword: "",
                 passwordConfirm: ""
             },
-            passwordConfirmError: false
+            passwordConfirmError: false,
         }
     },
     computed: {
@@ -82,16 +83,24 @@ export default {
                 this.passwordConfirmError = false
             }
         },
-        handleSubmit() {
+        async handleSubmit() {
             if (this.canSubmit) {
                 console.log("비밀번호 변경 데이터:", this.userInfo)
-                // 비밀번호 변경 로직 추가
-                alert("비밀번호가 변경되었습니다!")
-                // 초기의 설정 페이지가 보여진다.
+                try {
+                    await axios.put("/api/users/me/password", {
+                        password: this.userInfo.newPassword
+                    })
+                    alert("비밀번호가 변경되었습니다!")
+                    // 초기의 설정 페이지가 보여진다.
+                    this.userInfo.currentPassword = ""
+                    this.userInfo.newPassword = ""
+                    this.userInfo.passwordConfirm = ""
+                } catch (error) {
+                    console.error("비밀번호 변경 실패")
+                }   
             }
         }
     }
-    
 }
 </script>
 
@@ -136,9 +145,13 @@ export default {
   transition: border-color 0.3s ease;
 }
 
+.password-input.error {
+  border-color: #FF7272;
+}
+
 /* Error Message */
 .error-message {
-  font-size: 14px;
+  font-size: 0.9rem;
   font-weight: 300;
   color: #FF7272;
   font-family: 'Pretendard';
@@ -164,5 +177,10 @@ export default {
   font-family: 'Pretendard';
   cursor: pointer;
   transition: background-color 0.3s ease;
+}
+
+.input-submit-btn:disabled {
+    background-color: #ccc;
+    cursor: not-allowed;
 }
 </style>

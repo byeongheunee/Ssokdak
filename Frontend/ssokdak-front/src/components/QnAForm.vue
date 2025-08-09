@@ -2,32 +2,29 @@
   <form class="qna-form" @submit.prevent="handleSubmit">
 
     <div class="qna-card">
-      <!-- 이름 & 이메일 -->
-      <div class="qna-input-row">
-        <div class="qna-input-group horizontal">
-          <label class="name-label">이름</label>
-          <input v-model="form.name" type="text" />
-        </div>
-        <div class="qna-input-group horizontal">
-          <label class="email-label">이메일</label>
-          <input v-model="form.email" type="email" />
-        </div>
+      <!-- 이메일 -->
+      <div class="email-group">
+        <label class="email-label">이메일</label>
+        <input v-model="formData.email" type="email" placeholder="ex) honggildong@example.com"/>
+        <span v-if="formData.email && !isEmailValid" class="error-message">
+          * 올바른 이메일 형식이 아닙니다.
+        </span>
       </div>
 
       <!-- 내용 -->
-      <div class="qna-textarea-group">
-        <label class="content-label">내용</label>
-        <textarea v-model="form.content" rows="6"></textarea>
+      <div class="question-group">
+        <label class="question-label">내용</label>
+        <textarea v-model="formData.question" rows="6"></textarea>
       </div>
 
       <!-- 버튼 -->
       <div class="qna-submit-btn-box">
-        <button type="submit" class="submit-btn">전송</button>
+        <button type="submit" class="submit-btn" :disabled="!canSubmit">전송</button>
       </div>
     </div>
 
     <!-- 안내문 -->
-    <p class="form-note">*Q&A 답변은 메일로 전송됩니다.</p>
+    <p class="form-note">Q&A 답변은 메일로 전송됩니다.</p>
   </form>
 </template>
 
@@ -36,18 +33,34 @@ export default {
   name: "QnAForm",
   data() {
     return {
-      form: {
+      formData: {
         name: "",
         email: "",
-        content: "",
+        question: "",
       },
     };
   },
+  computed: {
+    isEmailValid() {
+      // 간단한 이메일 정규식 검증
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      return emailPattern.test(this.formData.email);
+    },
+
+    canSubmit() {
+      return (
+        this.formData.name.trim() !== "" &&
+        this.isEmailValid &&
+        this.formData.question.trim() !== ""
+      );
+    },
+  },
   methods: {
     handleSubmit() {
-      console.log("폼 전송 내용:", this.form);
+      console.log("폼 전송 내용:", this.formData);
       alert("문의가 전송되었습니다.");
       // 이후 API 전송 등 로직 작성
+      this.formData = { name: "", email: "", question: "" };
     },
   },
 };
@@ -84,36 +97,35 @@ export default {
   margin-bottom: 1.5rem;
 }
 
-.qna-input-group.horizontal {
-  flex: 1;
+.email-group {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+  margin-bottom: 1rem;
 }
 
-.qna-input-group.horizontal label {
+.email-group label {
   width: 50px;
   font-size: 1rem;
   color: #222;
   text-align: left;
 }
 
-.qna-input-group.horizontal input {
-  flex: 1;
+.email-group input {
   padding: 0.6rem 1rem;
   border-radius: 10px;
   border: 1px solid #aaa;
   font-size: 1rem;
 }
 
-.qna-textarea-group {
+.question-group {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.6rem;
   margin-bottom: 1.5rem;
 }
 
-.qna-textarea-group textarea {
+.question-group textarea {
   padding: 1rem;
   border-radius: 10px;
   border: 1px solid #aaa;
@@ -122,7 +134,7 @@ export default {
   font-family: inherit;
 }
 
-.content-label {
+.question-label {
     width: 50px;
     font-size: 1rem;
     color: #222;
@@ -146,13 +158,20 @@ export default {
   transition: background-color 0.3s ease;
 }
 
-.submit-btn:hover {
-  background-color: #021a33;
+.submit-btn:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
 }
 
 .form-note {
   font-size: 0.85rem;
   color: #555;
   margin-top: 0.5rem;
+}
+
+.error-message {
+  font-size: 0.85rem;
+  color: #FF7272;
+  margin-top: 0.25rem;
 }
 </style>
