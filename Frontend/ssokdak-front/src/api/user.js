@@ -1,5 +1,14 @@
 import api from './index';
 
+// ---- Helpers ---------------------------------------------------------------
+function assertValidId(id, label = 'id') {
+  if (id === undefined || id === null || id === 'null' || id === '' || Number.isNaN(Number(id))) {
+    const msg = `[api] Invalid ${label}: ${id}`;
+    console.warn(msg);
+    throw new Error(msg);
+  }
+}
+
 // 회원가입 API
 export function signup(userData) {
   return api.post('/api/users/signup', userData);
@@ -70,64 +79,123 @@ export function checkNickname(nickname) {
 // ===== 자녀 관련 API =====
 
 // 자녀 등록
-export function createChild(childData) {
-  return api.post('/api/children', childData);
+export function createChild(data) {
+  // Authorization, Content-Type 등은 전역 axios 인스턴스(api) 인터셉터에서 처리
+  return api.post('/api/children', data)
 }
 
 // 자녀 목록 조회
 export function getChildren() {
-  return api.get('/api/children');
+  const token = localStorage.getItem('accessToken')
+  return api.get('/api/children', {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 
 // 자녀 상세 정보 조회
 export function getChildDetail(childId) {
-  return api.get(`/api/children/${childId}`);
+  assertValidId(childId, 'childId')
+  const token = localStorage.getItem('accessToken')
+  return api.get(`/api/children/${childId}`, {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 
 // 자녀 정보 수정
-export function updateChild(childId, childData) {
-  return api.put(`/api/children/${childId}`, childData);
+export function updateChild(childId, data) {
+  assertValidId(childId, 'childId')
+  return api.put(`/api/children/${childId}`, data)
 }
 
 // 자녀 삭제
 export function deleteChild(childId) {
-  return api.delete(`/api/children/${childId}`);
+  const token = localStorage.getItem('accessToken')
+  return api.delete(`/api/children/${childId}`, {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 
 // 자녀 성향 추가
 export function addChildDescription(childId, content) {
-  return api.post(`/api/children/${childId}/descriptions`, { content });
+  assertValidId(childId, 'childId')
+  const token = localStorage.getItem('accessToken')
+  return api.post(`/api/children/${childId}/descriptions`, { content }, {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 
 // 자녀 성향 목록 조회
 export function getChildDescriptions(childId) {
-  return api.get(`/api/children/${childId}/descriptions`);
+  assertValidId(childId, 'childId')
+  const token = localStorage.getItem('accessToken')
+  return api.get(`/api/children/${childId}/descriptions`, {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 
 // 자녀 성향 수정
 export function updateChildDescription(descriptionId, content) {
-  return api.put(`/api/children/descriptions/${descriptionId}`, { content });
+  const token = localStorage.getItem('accessToken')
+  return api.put(`/api/children/descriptions/${descriptionId}`, { content }, {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 
 // 감지어 등록
 export function addDetectWord(childId, word) {
-  return api.post(`/api/children/${childId}/detect-words`, { word });
+  assertValidId(childId, 'childId')
+  const token = localStorage.getItem('accessToken')
+  return api.post(`/api/children/${childId}/detect-words`, { word }, {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 
 // 감지어 목록 조회
 export function getDetectWords(childId) {
-  return api.get(`/api/children/${childId}/detect-words`);
+  assertValidId(childId, 'childId')
+  const token = localStorage.getItem('accessToken')
+  return api.get(`/api/children/${childId}/detect-words`, {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 
 // 감지어 삭제
 export function deleteDetectWord(childId, detectWordId) {
-  return api.delete(`/api/children/detect-words/${detectWordId}`);
+  assertValidId(childId, 'childId')
+  assertValidId(detectWordId, 'detectWordId')
+  const token = localStorage.getItem('accessToken')
+  return api.delete(`/api/children/detect-words/${detectWordId}`, {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 
 // 자녀 프로필 이미지 조회
 export function getChildProfileImage(childId) {
-  // 프로필 이미지를 가져오는 API 엔드포인트에 맞게 수정하세요.
-  // 예시: `/api/children/${childId}/profile-image`
-  return api.get(`/api/children/${childId}/profile-image`);
+  assertValidId(childId, 'childId')
+  const token = localStorage.getItem('accessToken')
+  return api.get(`/api/children/${childId}/profile-image`, { 
+    responseType: 'blob',
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 

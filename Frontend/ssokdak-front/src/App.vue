@@ -45,7 +45,8 @@ const showChildInfoPage = () => {
   currentPage.value = 'child-info'
 }
 
-const showDashboardPage = () => {
+const showDashboardPage = (childId) => {
+  localStorage.setItem('currentChildId', String(childId ?? ''))
   currentPage.value = 'dashboard'
 }
 
@@ -55,12 +56,12 @@ const showSettingsPage = () => {
 
 
 // 로그인 후 페이지 네비게이션 처리
-const handlePageNavigation = (pageName) => {
-  console.log('네비게이션 요청:', pageName)
+const handlePageNavigation = (pageName, payload) => {
+  console.log('네비게이션 요청:', pageName, payload)
   if (pageName === 'main') {
     showMainPage()
   } else if (pageName === 'dashboard') {
-    showDashboardPage()
+    showDashboardPage(payload?.childId)
   } else if (pageName === 'childInfo') {
     showChildInfoPage()
   } else if (pageName === 'settings') {
@@ -111,7 +112,7 @@ const handleLogout = () => {
       :isLoggedIn="isLoggedIn"
       @show-login="showLoginPage"
       @show-signup="showSignupPage"
-      @navigateToPage="handlePageNavigation"
+      @navigate-to-page="handlePageNavigation"
       @logout="handleLogout"
     />
     <LoginPage 
@@ -133,15 +134,15 @@ const handleLogout = () => {
     />
     <ChildInfo 
       v-if="currentPage === 'child-info'" 
-      @navigateToPage="handlePageNavigation"
+      @navigate-to-page="handlePageNavigation"
     />
     <Dashboard 
       v-if="currentPage === 'dashboard'" 
-      @navigateToPage="handlePageNavigation"
+      @navigate-to-page="handlePageNavigation"
     />
     <Settings 
       v-if="currentPage === 'settings'" 
-      @navigateToPage="handlePageNavigation"
+      @navigate-to-page="handlePageNavigation"
       @navigate="handleNavigation"
       @login="handleLogin"
       @signup="handleSignup"

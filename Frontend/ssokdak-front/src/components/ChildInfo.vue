@@ -63,7 +63,7 @@
             <div class="card-content" @click="goToDashboard(child.childId)">
               <!-- Child Profile Image -->
               <div class="child-image-container">
-                <img :src="child.profileImagePath || 'https://via.placeholder.com/150/FFB6C1/FFFFFF?text=' + child.childName" :alt="child.childName" class="child-image" />
+                <img :src="childImageUrl(child)" :alt="child.childName" class="child-image" />
               </div>
               
               <!-- Child Name -->
@@ -138,7 +138,12 @@
             
             <!-- Profile Image -->
             <div class="profile-image-container">
-              <div class="profile-image" @click="selectProfileImage">
+              <div 
+                class="profile-image" 
+                :class="{ 'disabled': isEditMode }" 
+                @click="!isEditMode && selectProfileImage()"
+                title="아기 프로필 사진 선택"
+              >
                 <img v-if="profileImageUrl" :src="profileImageUrl" alt="Profile" />
                 <div v-else class="profile-placeholder">
                   <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
@@ -148,6 +153,9 @@
                 </div>
               </div>
             </div>
+            <p v-if="isEditMode" class="description" style="text-align:center; margin-top:6px;">
+              현재 화면에서는 이미지 변경이 지원되지 않습니다.
+            </p>
 
             <!-- Name Input -->
             <div class="input-group">
@@ -278,6 +286,7 @@ export default {
       // 모달 관련 데이터
       showModal: false,
       profileImageUrl: '',
+      profileImageFile: null, // 파일은 여기에
       isEditMode: false,
       editingChildId: null,
       showCardMenu: null,
@@ -348,6 +357,30 @@ export default {
     document.removeEventListener('click', this.handleClickOutside)
   },
   methods: {
+    // 디버그: FormData 필드/값 출력
+    logFormData(formData, label = 'FormData payload') {
+      try {
+        console.group(label)
+        for (const [key, value] of formData.entries()) {
+          if (value instanceof File) {
+            console.log(`${key}: [File] name=${value.name}, type=${value.type}, size=${value.size} bytes`)
+          } else {
+            console.log(`${key}:`, value)
+          }
+        }
+        console.groupEnd()
+      } catch (e) {
+        console.warn('FormData 로깅 중 오류:', e)
+      }
+    },
+    // 안전하게 FormData에 필드 추가
+    appendIfPresent(fd, key, value) {
+      if (value === undefined || value === null) return 0
+      const str = String(value).trim()
+      if (str === '') return 0
+      fd.append(key, str)
+      return 1
+    },
     // 자녀 목록 로드
     async loadChildren() {
       try {
@@ -415,10 +448,9 @@ export default {
       this.showModal = true
     },
     goToDashboard(childId) {
-      // 대시보드 페이지로 이동 (나중에 구현)
+      // 아기 카드 클릭 시 대시보드로 이동 (헤더 네비게이션 없음)
       console.log('대시보드로 이동:', childId)
-      // 향후 라우터를 사용해서 대시보드 페이지로 이동
-      // this.$router.push({ name: 'Dashboard', params: { childId } })
+      this.$emit('navigate-to-page', 'dashboard', { childId })
     },
     toggleCardMenu(childId) {
       // 카드 메뉴 토글
@@ -428,6 +460,11 @@ export default {
       // 아기 정보 수정
       this.isEditMode = true
       this.editingChildId = child.childId
+      if (this.editingChildId === undefined || this.editingChildId === null) {
+        console.warn('[ChildInfo] editChild called with invalid childId:', child.childId)
+        alert('잘못된 아기 정보입니다. 다시 시도해주세요.')
+        return
+      }
       
       try {
         // 백엔드에서 상세 정보 가져오기
@@ -441,13 +478,56 @@ export default {
         const childDetail = childDetailResponse.data
         const detectWords = detectWordsResponse.data
         const descriptions = descriptionsResponse.data
-        const profileImageUrl = profileImageResponse.data
+        
+        // Blob을 미리보기 URL로 변환
+        if (profileImageResponse?.data) {
+          const blobUrl = URL.createObjectURL(profileImageResponse.data)
+          this.profileImageUrl = blobUrl
+        } else {
+          // blob 응답이 없으면 경로 문자열을 안전하게 절대 URL로 변환
+          const path = childDetail?.profileImagePath
+          if (path) {
+            // 이미 절대 URL이면 그대로
+            if (/^https?:\/\//i.test(path)) {
+              this.profileImageUrl = path
+            } else {
+              // API 경로인지 확인 (/api/children/{id}/profile-image)
+              if (path.startsWith('/api/children/') && path.endsWith('/profile-image')) {
+                // API 경로를 실제 이미지 경로로 변환
+                const childId = path.match(/\/api\/children\/(\d+)\/profile-image/)?.[1]
+                if (childId) {
+                  this.profileImageUrl = `/images/child/${childId}.jpg`
+                } else {
+                  this.profileImageUrl = path
+                }
+              } else {
+                // base: .env 없으면 현재 도메인 사용
+                const base =
+                  import.meta.env.VITE_API_BASE_URL?.trim() ||
+                  (typeof window !== 'undefined' ? window.location.origin : '')
+                
+                if (base) {
+                  try {
+                    this.profileImageUrl = new URL(path, base).href
+                  } catch (e) {
+                    console.warn('URL 조합 실패, 원본 경로 사용:', path, e)
+                    this.profileImageUrl = path
+                  }
+                } else {
+                  this.profileImageUrl = path
+                }
+              }
+            }
+          } else {
+            this.profileImageUrl = ''
+          }
+        }
         
         // 기존 정보로 폼 채우기
         this.childInfo = {
           childName: childDetail.childName,
           birth: childDetail.birth || '',
-          gender: childDetail.gender || '',
+          gender: childDetail.gender === 'M' ? 'MALE' : (childDetail.gender === 'F' ? 'FEMALE' : (childDetail.gender || '')),
           descriptions: descriptions.length > 0 ? descriptions[0].content : ''
         }
         this.deviceInfo = {
@@ -459,7 +539,6 @@ export default {
           word: word.word,
           detectWordId: word.detectWordId
         }));
-        this.profileImageUrl = profileImageUrl || childDetail.profileImagePath
         
         // 메뉴 닫고 모달 열기
         this.showCardMenu = null
@@ -474,6 +553,34 @@ export default {
       // 아기 정보 삭제 확인
       if (confirm('정말로 이 아기 정보를 삭제하시겠습니까?')) {
         try {
+          // 0) 성향 존재 시 삭제 중단 (백엔드에 성향 삭제 API 부재 → FK 충돌 예방)
+          try {
+            const descRes = await getChildDescriptions(childId)
+            const descriptions = Array.isArray(descRes?.data) ? descRes.data : []
+            if (descriptions.length > 0) {
+              alert('삭제할 수 없습니다. 자녀 성향 데이터가 존재합니다.\n성향 삭제 기능이 준비되면 다시 시도해주세요.')
+              return
+            }
+          } catch (e) {
+            console.warn('성향 조회 중 오류(무시):', e)
+          }
+
+          // 1) 사전 정리: 감지어가 있으면 먼저 삭제 (백엔드 FK 충돌 방지)
+          try {
+            const dwRes = await getDetectWords(childId)
+            const detectWords = Array.isArray(dwRes?.data) ? dwRes.data : []
+            if (detectWords.length > 0) {
+              await Promise.allSettled(
+                detectWords
+                  .filter(dw => dw?.detectWordId)
+                  .map(dw => deleteDetectWord(childId, dw.detectWordId))
+              )
+            }
+          } catch (e) {
+            console.warn('감지어 사전 삭제 중 오류(무시):', e)
+          }
+
+          // 2) 자녀 삭제
           await deleteChild(childId)
           this.childrenList = this.childrenList.filter(child => child.childId !== childId)
           this.showCardMenu = null
@@ -517,9 +624,20 @@ export default {
     closeModal() {
       // 모달 닫기
       this.showModal = false
+      
+      // Object URL 정리 (메모리 누수 방지)
+      if (this.profileImageUrl && this.profileImageUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(this.profileImageUrl)
+      }
+      
       this.resetForm()
     },
     resetForm() {
+      // Object URL 정리 (메모리 누수 방지)
+      if (this.profileImageUrl && this.profileImageUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(this.profileImageUrl)
+      }
+      
       // 폼 데이터 초기화
       this.childInfo = {
         childName: '',
@@ -532,6 +650,7 @@ export default {
         wakeWord: ''
       }
       this.profileImageUrl = ''
+      this.profileImageFile = null
       this.newKeyword = ''
       this.selectedKeywords = []
       this.detectWordObjects = []
@@ -543,35 +662,116 @@ export default {
     handleFileSelect(event) {
       // 파일 선택 처리
       const file = event.target.files[0]
-      if (file) {
-        const reader = new FileReader()
-        reader.onload = (e) => {
-          this.profileImageUrl = e.target.result
+      if (!file) return
+      
+      // 등록일 때만 의미 있음 (수정은 무시)
+      this.profileImageFile = file
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        this.profileImageUrl = e.target.result
+      }
+      reader.readAsDataURL(file)
+    },
+    childImageUrl(child) {
+      const path = child?.profileImagePath
+      if (!path) {
+        return `https://via.placeholder.com/150/FFB6C1/FFFFFF?text=${encodeURIComponent(child?.childName || 'Baby')}`
+      }
+
+      // 이미 절대 URL이면 그대로
+      if (/^https?:\/\//i.test(path)) return path
+
+      // API 경로인지 확인 (/api/children/{id}/profile-image)
+      if (path.startsWith('/api/children/') && path.endsWith('/profile-image')) {
+        // API 경로를 실제 이미지 경로로 변환
+        const childId = path.match(/\/api\/children\/(\d+)\/profile-image/)?.[1]
+        if (childId) {
+          return `/images/child/${childId}.jpg`
         }
-        reader.readAsDataURL(file)
+      }
+
+      // base: .env 없으면 현재 도메인 사용(개발 프록시도 커버)
+      const base =
+        import.meta.env.VITE_API_BASE_URL?.trim() ||
+        (typeof window !== 'undefined' ? window.location.origin : '')
+
+      // base가 비어있어도 상대 경로 반환(프록시가 있으면 동작)
+      if (!base) return path
+
+      try {
+        return new URL(path, base).href
+      } catch (e) {
+        console.warn('URL 조합 실패, 원본 경로 사용:', path, e)
+        return path
       }
     },
     async addKeyword() {
-      if (this.newKeyword.trim() && !this.selectedKeywords.some(kw => kw.word === this.newKeyword.trim())) {
-        try {
-          // API 호출
-          const response = await addDetectWord(this.editingChildId, this.newKeyword.trim());
-          
-          // API 응답 데이터(추가된 감지어 객체)를 로컬 배열에 추가
-          const addedKeyword = response.data; // 응답이 단일 객체라고 가정
-          
-          this.selectedKeywords.push({
-            word: addedKeyword.word,
-            detectWordId: addedKeyword.detectWordId
-          });
-          
-          // 입력 필드 초기화
-          this.newKeyword = '';
-          
-        } catch (error) {
-          console.error('감지어 등록 실패:', error);
-          alert('감지어 등록에 실패했습니다.');
+      if (!this.newKeyword.trim()) {
+        alert('감지어를 입력해주세요.');
+        return;
+      }
+      
+      if (this.selectedKeywords.some(kw => kw.word === this.newKeyword.trim())) {
+        alert('이미 등록된 감지어입니다.');
+        return;
+      }
+      
+      // 수정 모드가 아니면 로컬에만 추가 (저장 시 함께 전송)
+      if (!this.isEditMode || !this.editingChildId) {
+        const newKeyword = {
+          word: this.newKeyword.trim(),
+          detectWordId: null // 아직 저장되지 않음
+        };
+        
+        this.selectedKeywords.push(newKeyword);
+        this.detectWordObjects.push(newKeyword);
+        this.newKeyword = '';
+        
+        console.log('로컬에 감지어 추가됨:', newKeyword);
+        return;
+      }
+      
+      // 수정 모드에서만 API 호출
+      try {
+        console.log('감지어 등록 API 호출:', this.editingChildId, this.newKeyword.trim());
+        
+        // API 호출
+        const response = await addDetectWord(this.editingChildId, this.newKeyword.trim());
+        
+        console.log('API 응답:', response.data);
+        
+        // API 응답 데이터(추가된 감지어 객체)를 로컬 배열에 추가
+        const addedKeyword = response.data; // 응답이 단일 객체라고 가정
+        
+        // 응답 구조 확인 및 안전한 접근
+        const newKeyword = {
+          word: this.newKeyword.trim(), // 사용자가 입력한 키워드를 그대로 사용
+          detectWordId: addedKeyword.detectWordId || addedKeyword.id || addedKeyword.detectWordId
+        };
+        
+        console.log('추가할 키워드:', newKeyword);
+        
+        this.selectedKeywords.push(newKeyword);
+        
+        // detectWordObjects 배열에도 추가
+        this.detectWordObjects.push(addedKeyword);
+        
+        // 입력 필드 초기화
+        this.newKeyword = '';
+        
+      } catch (error) {
+        console.error('감지어 등록 실패:', error);
+        let errorMessage = '감지어 등록에 실패했습니다.';
+        
+        if (error.response?.data?.message) {
+          errorMessage = error.response.data.message;
+        } else if (error.response?.status === 400) {
+          errorMessage = '잘못된 감지어입니다.';
+        } else if (error.response?.status === 409) {
+          errorMessage = '이미 등록된 감지어입니다.';
         }
+        
+        alert(errorMessage);
       }
     },
     async removeKeyword(index) {
@@ -583,7 +783,11 @@ export default {
         this.detectWordObjects = []
       }
       
-      const detectWordObject = this.detectWordObjects.find(obj => obj.word === keywordToRemove)
+      // keywordToRemove가 객체인지 문자열인지 확인
+      const keywordWord = typeof keywordToRemove === 'object' ? keywordToRemove.word : keywordToRemove
+      
+      // detectWordObjects에서 해당 키워드 찾기
+      const detectWordObject = this.detectWordObjects.find(obj => obj.word === keywordWord)
       
       if (detectWordObject && detectWordObject.detectWordId) {
         try {
@@ -604,44 +808,137 @@ export default {
         // detectWordId가 없는 경우 (새로 추가된 키워드 등) 로컬에서만 제거
         if (confirm('정말로 이 감지어를 삭제하시겠습니까?')) {
           this.selectedKeywords.splice(index, 1)
-          this.detectWordObjects = this.detectWordObjects.filter(obj => obj.word !== keywordToRemove)
+          this.detectWordObjects = this.detectWordObjects.filter(obj => obj.word !== keywordWord)
           alert('감지어가 삭제되었습니다.')
         }
       }
     },
     async saveChildInfo() {
+      // 필수 필드 검증
+      if (!this.childInfo.childName.trim()) {
+        alert('아이 이름을 입력해주세요.')
+        return
+      }
+      
+      if (!this.deviceInfo.wakeWord.trim()) {
+        alert('시동어를 입력해주세요.')
+        return
+      }
+      
       // 아기 정보 저장
       this.isSaving = true
       try {
         if (this.isEditMode && this.editingChildId) {
-          // 기존 아기 정보 수정
-          await updateChild(this.editingChildId, {
-            ...this.childInfo,
-            ...this.deviceInfo,
-            profileImage: this.profileImageUrl,
-            detectWords: this.selectedKeywords
-          })
+          // 수정 모드: JSON 형태로 전송 (파일 제외)
+          const updateData = {
+            childName: this.childInfo.childName.trim(),
+            wakeWord: this.deviceInfo.wakeWord.trim()
+          }
+          
+          // 선택 필드만 값 있을 때 추가
+          if (this.childInfo.birth) updateData.birth = this.childInfo.birth
+          if (this.childInfo.gender) {
+            updateData.gender = this.childInfo.gender === 'MALE' ? 'M' : (this.childInfo.gender === 'FEMALE' ? 'F' : this.childInfo.gender)
+          }
+          if (this.deviceInfo.deviceSerialNumber && this.deviceInfo.deviceSerialNumber.trim()) {
+            updateData.deviceSerialNumber = this.deviceInfo.deviceSerialNumber.trim()
+          }
+          if (this.childInfo.descriptions && String(this.childInfo.descriptions).trim()) {
+            // descriptions는 배열 형태로 전송
+            updateData.descriptions = [String(this.childInfo.descriptions).trim()]
+          }
+          
+          console.log('PUT /api/children payload:', updateData)
+          
+          await updateChild(this.editingChildId, updateData)
+          await this.loadChildren()
           alert('아기 정보가 수정되었습니다!')
+          
         } else {
-          // 새 아기 정보 추가
-          const response = await createChild({
-            ...this.childInfo,
-            ...this.deviceInfo,
-            profileImage: this.profileImageUrl,
-            detectWords: this.selectedKeywords
-          })
-          this.childrenList.push(response.data)
+          // 등록 모드: 서버가 @ModelAttribute를 사용하므로 항상 multipart/form-data 로 전송
+          if (true) {
+            // 파일이 있는 경우: FormData 사용
+            const fd = new FormData()
+            
+            // 필수 필드 (백엔드 바인딩 호환을 위해 snake_case도 함께 추가)
+            fd.append('childName', this.childInfo.childName.trim())
+            fd.append('child_name', this.childInfo.childName.trim())
+            fd.append('wakeWord', this.deviceInfo.wakeWord.trim())
+            
+            // 선택 필드
+            if (this.childInfo.birth) fd.append('birth', this.childInfo.birth)
+            if (this.childInfo.gender) {
+              const genderCode = this.childInfo.gender === 'MALE' ? 'M' : (this.childInfo.gender === 'FEMALE' ? 'F' : this.childInfo.gender)
+              fd.append('gender', genderCode)
+            }
+            if (this.deviceInfo.deviceSerialNumber && this.deviceInfo.deviceSerialNumber.trim()) {
+              fd.append('deviceSerialNumber', this.deviceInfo.deviceSerialNumber.trim())
+            }
+            if (this.childInfo.descriptions && String(this.childInfo.descriptions).trim()) {
+              fd.append('descriptions', String(this.childInfo.descriptions).trim())
+            }
+            
+            // 파일 유효성 검사 및 추가(있을 때만)
+            if (this.profileImageFile) {
+              const allowed = ['image/jpeg', 'image/png', 'image/webp']
+              if (!allowed.includes(this.profileImageFile.type)) {
+                alert('이미지는 JPG, PNG, WEBP 형식만 업로드 가능합니다.')
+                return
+              }
+              if (this.profileImageFile.size > 5 * 1024 * 1024) {
+                alert('이미지 크기는 5MB 이하만 업로드 가능합니다.')
+                return
+              }
+              fd.append('file', this.profileImageFile)
+            }
+            
+            this.logFormData(fd, 'POST /api/children FormData payload')
+            const res = await createChild(fd)
+            const newChildId = res?.data?.childId || res?.data?.id
+            
+            // 등록 후 감지어 추가
+            if (newChildId && Array.isArray(this.selectedKeywords) && this.selectedKeywords.length > 0) {
+              for (const kw of this.selectedKeywords) {
+                const word = typeof kw === 'string' ? kw : kw?.word
+                if (word && String(word).trim()) {
+                  try { 
+                    await addDetectWord(newChildId, String(word).trim()) 
+                  } catch (e) { 
+                    console.error('감지어 추가 실패:', word, e) 
+                  }
+                }
+              }
+            }
+          }
+          
+          await this.loadChildren()
           this.hasChildInfo = true
-          this.currentPage = Math.ceil(this.childrenList.length / this.itemsPerPage)
           alert('아기 정보가 저장되었습니다!')
         }
+        
+        this.closeModal()
+        
       } catch (error) {
         console.error('아기 정보 저장 실패:', error)
-        alert('아기 정보 저장에 실패했습니다.')
+        console.error('에러 응답:', error.response?.data)
+        console.error('에러 상태:', error.response?.status)
+        
+        let errorMessage = '아기 정보 저장에 실패했습니다.'
+        
+        if (error.response?.data?.message) {
+          errorMessage = error.response.data.message
+        } else if (error.response?.status === 400) {
+          errorMessage = '입력 정보를 확인해주세요.'
+        } else if (error.response?.status === 409) {
+          errorMessage = '이미 등록된 시동어입니다.'
+        } else if (error.response?.status === 500) {
+          errorMessage = '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
+        }
+        
+        alert(errorMessage)
       } finally {
         this.isSaving = false
       }
-      this.closeModal()
     }
   }
 }
@@ -1284,6 +1581,24 @@ export default {
 
 .profile-image:hover {
   transform: scale(1.05);
+}
+
+.profile-image.disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.profile-image.disabled:hover {
+  transform: none;
+}
+
+.profile-image.disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.profile-image.disabled:hover {
+  transform: none;
 }
 
 .profile-image img {
