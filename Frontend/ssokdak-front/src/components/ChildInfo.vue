@@ -269,7 +269,7 @@
 
 <script>
 import Header from './Header.vue'
-import { getChildren, createChild, updateChild, deleteChild, addDetectWord, getDetectWords, getChildDetail, getChildDescriptions, getChildProfileImage, deleteDetectWord  } from '../api/user'
+import { getChildren, createChild, updateChild, deleteChild as deleteChildApi, addDetectWord, getDetectWords, getChildDetail, getChildDescriptions, getChildProfileImage, deleteDetectWord  } from '../api/user'
 
 export default {
   name: 'ChildInfo',
@@ -550,56 +550,28 @@ export default {
       }
     },
     async deleteChild(childId) {
-      // 아기 정보 삭제 확인
-      if (confirm('정말로 이 아기 정보를 삭제하시겠습니까?')) {
-        try {
-          // 0) 성향 존재 시 삭제 중단 (백엔드에 성향 삭제 API 부재 → FK 충돌 예방)
-          try {
-            const descRes = await getChildDescriptions(childId)
-            const descriptions = Array.isArray(descRes?.data) ? descRes.data : []
-            if (descriptions.length > 0) {
-              alert('삭제할 수 없습니다. 자녀 성향 데이터가 존재합니다.\n성향 삭제 기능이 준비되면 다시 시도해주세요.')
-              return
-            }
-          } catch (e) {
-            console.warn('성향 조회 중 오류(무시):', e)
-          }
+      if (!childId && childId !== 0) {
+        alert('잘못된 아기 정보입니다. 다시 시도해주세요.')
+        return
+      }
 
-          // 1) 사전 정리: 감지어가 있으면 먼저 삭제 (백엔드 FK 충돌 방지)
-          try {
-            const dwRes = await getDetectWords(childId)
-            const detectWords = Array.isArray(dwRes?.data) ? dwRes.data : []
-            if (detectWords.length > 0) {
-              await Promise.allSettled(
-                detectWords
-                  .filter(dw => dw?.detectWordId)
-                  .map(dw => deleteDetectWord(childId, dw.detectWordId))
-              )
-            }
-          } catch (e) {
-            console.warn('감지어 사전 삭제 중 오류(무시):', e)
-          }
+      if (!confirm('정말로 이 아기 정보를 삭제하시겠습니까?')) return
 
-          // 2) 자녀 삭제
-          await deleteChild(childId)
-          this.childrenList = this.childrenList.filter(child => child.childId !== childId)
-          this.showCardMenu = null
-          
-          // 모든 아기 정보가 삭제되면 hasChildInfo를 false로 변경
-          if (this.childrenList.length === 0) {
-            this.hasChildInfo = false
-          } else {
-            // 삭제 후 현재 페이지에 아이템이 없으면 이전 페이지로 이동
-            const maxPage = Math.ceil(this.childrenList.length / this.itemsPerPage)
-            if (this.currentPage > maxPage) {
-              this.currentPage = maxPage
-            }
-          }
-          alert('아기 정보가 삭제되었습니다!')
-        } catch (error) {
-          console.error('아기 정보 삭제 실패:', error)
-          alert('아기 정보 삭제에 실패했습니다.')
+      try {
+        await deleteChildApi(childId)
+        this.childrenList = this.childrenList.filter(child => child.childId !== childId)
+        this.showCardMenu = null
+
+        if (this.childrenList.length === 0) {
+          this.hasChildInfo = false
+        } else {
+          const maxPage = Math.ceil(this.childrenList.length / this.itemsPerPage)
+          if (this.currentPage > maxPage) this.currentPage = maxPage
         }
+        alert('아기 정보가 삭제되었습니다!')
+      } catch (error) {
+        console.error('아기 정보 삭제 실패:', error)
+        alert('아기 정보 삭제에 실패했습니다.')
       }
     },
     // 페이지네이션 메서드들
