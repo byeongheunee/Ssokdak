@@ -136,4 +136,13 @@ public class UserController {
 
         return ResponseEntity.ok("비밀번호가 재설정되었습니다.");
     }
+
+    @Operation(summary = "내 정보 조회", description = "인증된 사용자의 상세 정보를 조회합니다.")
+    @GetMapping("/me")
+    public ResponseEntity<UserDetailResponse> getMe(@RequestHeader("Authorization") String authHeader) {
+        String accessToken = jwtUtil.extractToken(authHeader);
+        String email = jwtUtil.getEmailFromToken(accessToken);
+        UserDetailResponse dto = authService.getCurrentUser(email);
+        return ResponseEntity.ok(dto);
+    }
 }
