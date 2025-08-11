@@ -63,7 +63,13 @@
             <div class="card-content" @click="goToDashboard(child.childId)">
               <!-- Child Profile Image -->
               <div class="child-image-container">
-                <img :src="childImageUrl(child)" :alt="child.childName" class="child-image" />
+                <img 
+                  :src="child.profileImageUrl" 
+                  :alt="child.childName" 
+                  class="child-image" 
+                  @error="handleImageError"
+                  @load="handleImageLoad"
+                />
               </div>
               
               <!-- Child Name -->
@@ -397,19 +403,34 @@ export default {
         this.childrenList = response.data
         this.hasChildInfo = this.childrenList.length > 0
         
-        // 각 자녀의 감지어 로드
-        for (let child of this.childrenList) {
+        // 각 자녀의 이미지와 감지어를 병렬로 가져옵니다.
+        const imagePromises = this.childrenList.map(async (child) => {
+          try {
+            const imageResponse = await getChildProfileImage(child.childId)
+            const blobUrl = URL.createObjectURL(imageResponse.data)
+            child.profileImageUrl = blobUrl // 이미지 URL을 새로운 속성에 저장
+          } catch (error) {
+            console.error(`자녀 ${child.childId}의 프로필 이미지 로드 실패:`, error)
+            child.profileImageUrl = '/images/baby_angel.png' // 실패 시 기본 이미지 설정
+          }
+        })
+        
+        const detectWordsPromises = this.childrenList.map(async (child) => {
           try {
             const detectWordsResponse = await getDetectWords(child.childId)
             child.detectWords = detectWordsResponse.data.map(word => ({
               word: word.word,
               detectWordId: word.detectWordId
-            }));
+            }))
           } catch (error) {
             console.error('감지어 로드 실패:', error)
             child.detectWords = []
           }
-        }
+        })
+        
+        // 모든 비동기 작업이 완료될 때까지 기다립니다.
+        await Promise.all([...imagePromises, ...detectWordsPromises])
+        
       } catch (error) {
         console.error('자녀 목록 로드 실패:', error)
         this.childrenList = []
@@ -463,7 +484,6 @@ export default {
       this.showCardMenu = this.showCardMenu === childId ? null : childId
     },
     async editChild(child) {
-      // 아기 정보 수정
       this.isEditMode = true
       this.editingChildId = child.childId
       if (this.editingChildId === undefined || this.editingChildId === null) {
@@ -471,65 +491,30 @@ export default {
         alert('잘못된 아기 정보입니다. 다시 시도해주세요.')
         return
       }
-      
+
       try {
-        // 백엔드에서 상세 정보 가져오기
+        // 1. 프로필 이미지, 상세 정보, 감지어, 성향 정보를 모두 병렬로 가져옵니다.
         const [childDetailResponse, detectWordsResponse, descriptionsResponse, profileImageResponse] = await Promise.all([
           getChildDetail(child.childId),
           getDetectWords(child.childId),
           getChildDescriptions(child.childId),
           getChildProfileImage(child.childId)
         ])
-        
+
         const childDetail = childDetailResponse.data
         const detectWords = detectWordsResponse.data
         const descriptions = descriptionsResponse.data
         
-        // Blob을 미리보기 URL로 변환
+        // 2. Blob 응답을 처리하여 profileImageUrl에 할당합니다.
         if (profileImageResponse?.data) {
+          // Blob 데이터를 URL로 변환하여 할당
           const blobUrl = URL.createObjectURL(profileImageResponse.data)
           this.profileImageUrl = blobUrl
         } else {
-          // blob 응답이 없으면 경로 문자열을 안전하게 절대 URL로 변환
-          const path = childDetail?.profileImagePath
-          if (path) {
-            // 이미 절대 URL이면 그대로
-            if (/^https?:\/\//i.test(path)) {
-              this.profileImageUrl = path
-            } else {
-              // API 경로인지 확인 (/api/children/{id}/profile-image)
-              if (path.startsWith('/api/children/') && path.endsWith('/profile-image')) {
-                // API 경로를 실제 이미지 경로로 변환
-                const childId = path.match(/\/api\/children\/(\d+)\/profile-image/)?.[1]
-                if (childId) {
-                  this.profileImageUrl = `/images/child/${childId}.jpg`
-                } else {
-                  this.profileImageUrl = path
-                }
-              } else {
-                // base: .env 없으면 현재 도메인 사용
-                const base =
-                  import.meta.env.VITE_API_BASE_URL?.trim() ||
-                  (typeof window !== 'undefined' ? window.location.origin : '')
-                
-                if (base) {
-                  try {
-                    this.profileImageUrl = new URL(path, base).href
-                  } catch (e) {
-                    console.warn('URL 조합 실패, 원본 경로 사용:', path, e)
-                    this.profileImageUrl = path
-                  }
-                } else {
-                  this.profileImageUrl = path
-                }
-              }
-            }
-          } else {
-            this.profileImageUrl = ''
-          }
+          this.profileImageUrl = '/images/baby_angel.png' // Blob 데이터가 없을 경우 기본 이미지
         }
-        
-        // 기존 정보로 폼 채우기
+
+        // 3. 기존 정보로 폼 데이터를 채웁니다.
         this.childInfo = {
           childName: childDetail.childName,
           birth: childDetail.birth || '',
@@ -540,13 +525,13 @@ export default {
           deviceSerialNumber: childDetail.deviceSerialNumber || '',
           wakeWord: childDetail.wakeWord
         }
-        this.detectWordObjects = Array.isArray(detectWords) ? detectWords : [] // 전체 객체 저장, 배열이 아닐 경우 빈 배열로 초기화
+        this.detectWordObjects = Array.isArray(detectWords) ? detectWords : []
         this.selectedKeywords = (Array.isArray(detectWords) ? detectWords : []).map(word => ({
           word: word.word,
           detectWordId: word.detectWordId
-        }));
-        
-        // 메뉴 닫고 모달 열기
+        }))
+
+        // 4. 메뉴를 닫고 모달을 엽니다.
         this.showCardMenu = null
         this.showModal = true
       } catch (error) {
@@ -650,38 +635,26 @@ export default {
       }
       reader.readAsDataURL(file)
     },
-    childImageUrl(child) {
-      const path = child?.profileImagePath
-      if (!path) {
-        return `https://via.placeholder.com/150/FFB6C1/FFFFFF?text=${encodeURIComponent(child?.childName || 'Baby')}`
-      }
+    // childImageUrl 메서드는 더 이상 사용하지 않음 (loadChildren에서 직접 이미지 로드)
+    // childImageUrl(child) {
+    //   // 자녀 ID가 없으면 기본 이미지 반환
+    //   if (!child?.childId) {
+    //     // 로컬 이미지 사용 (via.placeholder.com 대신)
+    //     return '/images/baby_angel.png'
+    //   }
 
-      // 이미 절대 URL이면 그대로
-      if (/^https?:\/\//i.test(path)) return path
-
-      // API 경로인지 확인 (/api/children/{id}/profile-image)
-      if (path.startsWith('/api/children/') && path.endsWith('/profile-image')) {
-        // API 경로를 실제 이미지 경로로 변환
-        const childId = path.match(/\/api\/children\/(\d+)\/profile-image/)?.[1]
-        if (childId) {
-          return `/images/child/${childId}.jpg`
-        }
-      }
-
-      // base: .env 없으면 현재 도메인 사용(개발 프록시도 커버)
-      const base =
-        import.meta.env.VITE_API_BASE_URL?.trim() ||
-        (typeof window !== 'undefined' ? window.location.origin : '')
-
-      // base가 비어있어도 상대 경로 반환(프록시가 있으면 동작)
-      if (!base) return path
-
-      try {
-        return new URL(path, base).href
-      } catch (e) {
-        console.warn('URL 조합 실패, 원본 경로 사용:', path, e)
-        return path
-      }
+    //   // API 엔드포인트로 프로필 이미지 요청
+    //   const baseURL = import.meta.env.VITE_API_BASE_URL?.trim() || window.location.origin
+    //   return `${baseURL}/api/children/${child.childId}/profile-image`
+    // },
+    handleImageError(event) {
+      // 이미지 로드 실패 시 기본 이미지로 대체
+      event.target.src = '/images/baby_angel.png'
+      console.warn('프로필 이미지 로드 실패, 기본 이미지로 대체:', event.target.src)
+    },
+    handleImageLoad(event) {
+      // 이미지 로드 성공 시 로그 (디버깅용)
+      console.log('프로필 이미지 로드 성공:', event.target.src)
     },
     async addKeyword() {
       if (!this.newKeyword.trim()) {
