@@ -4,6 +4,7 @@ import com.ssafy.ssokdak.global.jwt.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -31,6 +32,10 @@ public class SecurityConfig {
                 .cors(cors -> {})
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authz -> authz
+                        // 디바이스 업로드는 인증 없이 허용
+                        .requestMatchers(HttpMethod.GET, "/api/device/descriptions").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/device/records").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/device/conversation").permitAll()
                         .requestMatchers(
                                 "/api/users/login",
                                 "/api/users/signup",

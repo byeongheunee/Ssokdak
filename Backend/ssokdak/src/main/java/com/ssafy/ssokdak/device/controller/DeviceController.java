@@ -19,6 +19,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -50,7 +51,7 @@ public class DeviceController {
                                     schema = @Schema(implementation = DescriptionPayload.class),
                                     examples = @ExampleObject(name = "sample", value = """
                                     {
-                                      "informations": "이름: 수아, 나이: 6세, 성별: 여, FW: 1.0.3, SN: ABC123",
+                                      "informations": "이름: 수아, 나이: 6세, 성별: 여",
                                       "wakewords": ["쏙닥아","속닥"],
                                       "targetWords": ["싫어","그만","아파"],
                                       "voice_type": "A"
@@ -157,13 +158,22 @@ public class DeviceController {
                             content = @Content(schema = @Schema(implementation = ConversationUploadResponse.class))
                     )
             }
+
     )
-    @PostMapping(value = "/conversation", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ConversationUploadResponse> uploadConversation(
-            @Parameter(name = "serial", in = ParameterIn.QUERY, required = true, description = "기기 시리얼", example = "ABC123456")
-            @RequestParam String serial,  @RequestBody ConversationJsonRequest request){
+    @PostMapping(
+            value = "/conversation",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<?> uploadConversation(
+            @Parameter(name = "serial", in = ParameterIn.QUERY, required = true,
+                    description = "기기 시리얼", example = "ABC123456")
+            @RequestParam String serial,
+            @Valid @RequestBody ConversationJsonRequest request,
+            BindingResult br
+    ) {
         Long childId = deviceService.resolveChildIdBySerial(serial);
-       ConversationUploadResponse res = deviceService.handleConversationJson(serial, childId, request);
+        ConversationUploadResponse res = deviceService.handleConversationJson(serial, childId, request);
         return ResponseEntity.ok(res);
     }
 
@@ -183,7 +193,7 @@ public class DeviceController {
                     )
             )
     )
-    @PatchMapping(value = "/{serial}/voice-type", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/{serial}/voice-type", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> updateVoiceType(
             @Parameter(name = "serial", in = ParameterIn.PATH, required = true, description = "기기 시리얼", example = "ABC123456")
             @PathVariable String serial,

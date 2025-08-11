@@ -29,6 +29,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         String bearer = request.getHeader("Authorization");
 
+        String uri = request.getRequestURI();
+        if (uri.startsWith("/api/device/")) { // 디바이스 API는 JWT 검사 스킵
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         if (StringUtils.hasText(bearer) && bearer.startsWith("Bearer ")) {
             String token = jwtUtil.extractToken(bearer);
 
