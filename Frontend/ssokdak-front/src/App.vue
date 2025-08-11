@@ -126,6 +126,7 @@ const handleSignup = () => {
       @navigate="handleNavigation"
       @login="handleLogin"
       @signup="handleSignup"
+      @updateLoginState="isLoggedIn = $event"
     />
   </div>
 </template>
