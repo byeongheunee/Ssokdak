@@ -445,6 +445,39 @@ $RECYCLE.BIN/
 # and uncomment the following lines
 # .pnp.*
 
-# End of https://www.toptal.com/developers/gitignore/api/vuejs,vue,webstorm,jetbrains,visualstudiocode,macos,windows,node,dotenv,yarn
+# Cache of project
+.gradletasknamecache
+
+# Eclipse Gradle plugin generated files
+# Eclipse Core
+# JDT-specific (Eclipse Java Development Tools)
+
+### Gradle Patch ###
+# Java heap dump
+*.hprof
+
+# End of https://www.toptal.com/developers/gitignore/api/macos,windows,intellij,eclipse,java,gradle,maven,jetbrains,visualstudiocode
+
+# Spring Boot secret config
+application-secret.yml
+src/main/resources/application-secret.yml
+
+application-secret.properties
+src/main/resources/application-secret.properties
+
+# Environment variables
+.env
+.env.*
+
+# Logs
+*.log
+logs/
+
+# Test coverage
+coverage/
+jacoco.exec
+test-output/
+/.idea/compiler.xml
+/.idea/misc.xml
 /.idea/vcs.xml
 /.idea/

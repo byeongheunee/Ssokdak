@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, nextTick } from 'vue'
 import MainPage from './components/MainPage.vue'
 import LoginPage from './components/LoginPage.vue'
 import SignupPage from './components/SignupPage.vue'
@@ -10,7 +10,7 @@ import Header from './components/Header.vue'
 import Settings from './components/Settings.vue'
 
 const currentPage = ref('main') // 'main', 'login', 'signup', 'signup-step2', 'child-info', 'dashboard'
-const isLoggedIn = ref(true) // 로그인 상태 관리 (테스트용 true)
+const isLoggedIn = ref(false) // 로그인 상태를 false로 변경 (로그아웃 상태)
 const pageKey = ref(0) // 페이지 강제 리렌더링을 위한 키
 
 const showLoginPage = () => {
@@ -45,7 +45,8 @@ const showChildInfoPage = () => {
   currentPage.value = 'child-info'
 }
 
-const showDashboardPage = () => {
+const showDashboardPage = (childId) => {
+  localStorage.setItem('currentChildId', String(childId ?? ''))
   currentPage.value = 'dashboard'
 }
 
@@ -55,12 +56,12 @@ const showSettingsPage = () => {
 
 
 // 로그인 후 페이지 네비게이션 처리
-const handlePageNavigation = (pageName) => {
-  console.log('네비게이션 요청:', pageName)
+const handlePageNavigation = (pageName, payload) => {
+  console.log('네비게이션 요청:', pageName, payload)
   if (pageName === 'main') {
     showMainPage()
   } else if (pageName === 'dashboard') {
-    showDashboardPage()
+    showDashboardPage(payload?.childId)
   } else if (pageName === 'childInfo') {
     showChildInfoPage()
   } else if (pageName === 'settings') {
@@ -85,6 +86,25 @@ const handleSignup = () => {
   console.log('회원가입 요청')
   showSignupPage()
 }
+
+// 로그인 성공 처리
+const handleLoginSuccess = () => {
+  console.log('로그인 성공')
+  isLoggedIn.value = true
+  showMainPage()
+}
+
+// 로그아웃 처리
+const handleLogout = async () => {
+  console.log('로그아웃')
+  localStorage.removeItem('accessToken')
+  localStorage.removeItem('refreshToken')
+  localStorage.removeItem('userInfo')
+  isLoggedIn.value = false
+  // 헤더가 먼저 재렌더링되도록 다음 사이클까지 대기
+  await nextTick()
+  showMainPage()
+}
 </script>
 
 <template>
@@ -94,12 +114,14 @@ const handleSignup = () => {
       :isLoggedIn="isLoggedIn"
       @show-login="showLoginPage"
       @show-signup="showSignupPage"
-      @navigateToPage="handlePageNavigation"
+      @navigate-to-page="handlePageNavigation"
+      @logout="handleLogout"
     />
     <LoginPage 
       v-if="currentPage === 'login'" 
       @navigate-to-main="showMainPage"
       @show-signup="showSignupPage"
+      @login-success="handleLoginSuccess"
     />
     <SignupPage 
       v-if="currentPage === 'signup'" 
@@ -114,18 +136,21 @@ const handleSignup = () => {
     />
     <ChildInfo 
       v-if="currentPage === 'child-info'" 
-      @navigateToPage="handlePageNavigation"
+      :isLoggedIn="isLoggedIn" 
+      @navigate-to-page="handlePageNavigation"
+      @logout="handleLogout"
     />
     <Dashboard 
       v-if="currentPage === 'dashboard'" 
-      @navigateToPage="handlePageNavigation"
+      @navigate-to-page="handlePageNavigation"
     />
     <Settings 
       v-if="currentPage === 'settings'" 
-      @navigateToPage="handlePageNavigation"
+      @navigate-to-page="handlePageNavigation"
       @navigate="handleNavigation"
       @login="handleLogin"
       @signup="handleSignup"
+      @logout="handleLogout"
       @updateLoginState="isLoggedIn = $event"
     />
   </div>

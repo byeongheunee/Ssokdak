@@ -260,9 +260,9 @@ export default {
     this.setTodayDate();
   },
   methods: {
-    handlePageNavigation(pageName) {
-      console.log('Dashboard에서 네비게이션 요청:', pageName);
-      this.$emit('navigateToPage', pageName);
+    handlePageNavigation(pageName, payload) {
+      console.log('Dashboard에서 네비게이션 요청:', pageName, payload);
+      this.$emit('navigate-to-page', pageName, payload);
     },
     
     formatDateToYYYYMMDD(date) {
