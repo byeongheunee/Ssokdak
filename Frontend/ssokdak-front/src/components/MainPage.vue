@@ -2,7 +2,7 @@
   <div class="main-page">
     <!-- Header Component -->
     <Header :isLoggedIn="isLoggedIn" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
-    
+
     <!-- Main Content 1 -->
     <div class="main-content">
       <!-- Left Section - Text Content -->
@@ -22,18 +22,18 @@
       <!-- Right Section - Image -->
       <div class="image-section">
         <img class="main-image" :src="currentImage" alt="Main Image" />
-        
+
         <!-- Pagination Dots -->
         <div class="pagination-dots">
-          <div 
-            v-for="(img, index) in images" 
-            :key="index"
-            class="dot"
-            :class="{ active: currentImageIndex === index }"
+          <div
+              v-for="(img, index) in images"
+              :key="index"
+              class="dot"
+              :class="{ active: currentImageIndex === index }"
           ></div>
         </div>
       </div>
-      
+
       <!-- Scroll Indicator 1 -->
       <div class="scroll-indicator-wrapper">
         <div class="scroll-indicator bounce" @click="scrollToPage(1)">
@@ -54,40 +54,40 @@
             <div class="pentagon-subtitle">아이 맞춤형 AI 친구"</div>
           </div>
         </div>
-        
+
         <!-- 점들 (오각형 꼭지점에 위치) -->
         <div class="feature-dot dot-top"></div>
         <div class="feature-dot dot-top-right"></div>
         <div class="feature-dot dot-bottom-right"></div>
         <div class="feature-dot dot-bottom-left"></div>
         <div class="feature-dot dot-left"></div>
-        
+
         <!-- 텍스트들 (점에서 조금 떨어진 위치) -->
-        <div class="feature-text text-top" 
-             data-index="0" 
-             data-original="이상행동 정밀 감지" 
+        <div class="feature-text text-top"
+             data-index="0"
+             data-original="이상행동 정밀 감지"
              data-detailed="부모가 설정한 키워드로<br/>이상 행동을 정밀 감지합니다">이상행동 정밀 감지</div>
-        <div class="feature-text text-top-right" 
-             data-index="1" 
-             data-original="스마트 시스템" 
+        <div class="feature-text text-top-right"
+             data-index="1"
+             data-original="스마트 시스템"
              data-detailed="여러 명의 아이를 동시에 <br/>관리할 수 있는스마트 시스템입니다">스마트 시스템</div>
-        <div class="feature-text text-bottom-right" 
-             data-index="2" 
-             data-original="친근한 목소리" 
+        <div class="feature-text text-bottom-right"
+             data-index="2"
+             data-original="친근한 목소리"
              data-detailed="아이가 친근함을 느낄 수 있는<br/>자연스러운 목소리로 대화합니다">친근한 목소리</div>
-        <div class="feature-text text-bottom-left" 
-             data-index="3" 
-             data-original="성장리포트" 
+        <div class="feature-text text-bottom-left"
+             data-index="3"
+             data-original="성장리포트"
              data-detailed="매일 아이의 감정 변화를 분석하여<br/>성장 리포트를 제공합니다">성장리포트</div>
-        <div class="feature-text text-left" 
-             data-index="4" 
-             data-original="맞춤형 케어" 
+        <div class="feature-text text-left"
+             data-index="4"
+             data-original="맞춤형 케어"
              data-detailed="아이의 개별 특성에 맞춘<br/>맞춤형 케어를 제공합니다">맞춤형 케어</div>
-        
+
         <!-- 원형 배경 -->
         <div class="circle-background"></div>
       </div>
-      
+
       <!-- Scroll Indicator 2 -->
       <div class="scroll-indicator-wrapper-2">
         <div class="scroll-indicator bounce" @click="scrollToPage(2)">
@@ -174,7 +174,7 @@
           <span class="highlight-text-white">믿을 수 있는 </span>
           <span class="highlight-text-red">쏙닥</span>
         </h1>
-        
+
         <div class="stats-container">
           <div class="stat-item">
             <div class="stat-number">98%</div>
@@ -301,7 +301,7 @@ export default {
     if (this.imageInterval) {
       clearInterval(this.imageInterval)
     }
-    
+
     // 이벤트 리스너 정리
     if (this.wheelHandler) {
       window.removeEventListener('wheel', this.wheelHandler)
@@ -342,7 +342,7 @@ export default {
           }
         })
         this.currentPage = pageIndex
-        
+
         // 페이지 변경 시 텍스트 강조 상태 초기화
         if (pageIndex !== 1) {
           this.resetTextEmphasis()
@@ -352,14 +352,14 @@ export default {
     initScrollAnimation() {
       let isScrolling = false
       this.pages = document.querySelectorAll('.main-content, .main-content-2, .main-content-3, .main-content-4')
-      
+
       const handleWheel = (e) => {
         e.preventDefault()
-        
+
         if (isScrolling) return
-        
+
         isScrolling = true
-        
+
         if (this.currentPage === 1) {
           if (e.deltaY > 0) {
             if (this.currentTextIndex < this.totalTexts - 1) {
@@ -391,15 +391,15 @@ export default {
             this.scrollToPage(this.currentPage)
           }
         }
-        
+
         setTimeout(() => {
           isScrolling = false
         }, 600)
       }
-      
+
       const handleKeydown = (e) => {
         if (isScrolling) return
-        
+
         if (this.currentPage === 1) {
           if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
             isScrolling = true
@@ -430,24 +430,24 @@ export default {
           }
         }
       }
-      
+
       window.addEventListener('wheel', handleWheel, { passive: false })
       window.addEventListener('keydown', handleKeydown)
-      
+
       // 초기 페이지 설정
       this.scrollToPage(0)
-      
+
       // 이벤트 리스너를 인스턴스 변수에 저장
       this.wheelHandler = handleWheel
       this.keydownHandler = handleKeydown
     },
-    
+
     emphasizeText(index) {
       // 모든 텍스트 처리
       const allTexts = document.querySelectorAll('.feature-text')
       allTexts.forEach((text, i) => {
         const textIndex = parseInt(text.getAttribute('data-index'))
-        
+
         if (textIndex === index) {
           // 현재 강조할 텍스트
           const detailedText = text.getAttribute('data-detailed')
@@ -462,11 +462,11 @@ export default {
           text.classList.add('dimmed')
         }
       })
-      
+
       // Pentagon과 Circle 축소
       this.scaleElements(true)
     },
-    
+
     deemphasizeText(index) {
       const targetText = document.querySelector(`.feature-text[data-index="${index}"]`)
       if (targetText) {
@@ -475,7 +475,7 @@ export default {
         targetText.classList.remove('emphasized')
         targetText.classList.remove('dimmed')
       }
-      
+
       // Pentagon과 Circle 복원 (다른 강조된 텍스트가 없다면)
       if (this.currentTextIndex < 0) {
         this.scaleElements(false)
@@ -486,7 +486,7 @@ export default {
         })
       }
     },
-    
+
     resetTextEmphasis() {
       // 모든 텍스트를 원래 상태로 복원
       const allTexts = document.querySelectorAll('.feature-text')
@@ -496,17 +496,17 @@ export default {
         text.classList.remove('emphasized')
         text.classList.remove('dimmed')
       })
-      
+
       // Pentagon과 Circle 원래 크기로 복원
       this.scaleElements(false)
       this.currentTextIndex = -1
     },
-    
+
     scaleElements(shouldScale) {
       const pentagon = document.querySelector('.pentagon')
       const circle = document.querySelector('.circle-background')
       const pentagonContainer = document.querySelector('.pentagon-container')
-      
+
       if (shouldScale) {
         // 텍스트가 강조되면 Pentagon과 Circle 60% 축소
         if (pentagon) {
@@ -535,7 +535,7 @@ export default {
       if (this.imageInterval) {
         clearInterval(this.imageInterval)
       }
-      
+
       this.imageInterval = setInterval(() => {
         this.currentImageIndex = (this.currentImageIndex + 1) % this.images.length
       }, 10000) // 10초 간격
@@ -1239,15 +1239,15 @@ export default {
   font-family: "Pretendard-Light";
   font-size: clamp(12px, 1.5vw, 16px);
   font-weight: 300;
-      color: #ffffff;
-    line-height: 1.4;
-    flex-grow: 1;
-    display: flex;
-    align-items: center;
-    word-wrap: break-word;
-    white-space: normal;
-    text-align: center;
-  }
+  color: #ffffff;
+  line-height: 1.4;
+  flex-grow: 1;
+  display: flex;
+  align-items: center;
+  word-wrap: break-word;
+  white-space: normal;
+  text-align: center;
+}
 
 /* 네 번째 페이지 스타일 */
 .main-content-4 {
@@ -1462,7 +1462,7 @@ export default {
     align-items: center;
     gap: 30px;
   }
-  
+
   .step-card {
     max-width: 400px;
     min-height: 300px;
@@ -1473,7 +1473,7 @@ export default {
   .divider-line {
     margin: 15px 0 25px 0;
   }
-  
+
   .step-card {
     padding: 25px 15px;
     min-height: 280px;
@@ -1505,17 +1505,17 @@ export default {
   .main-content {
     padding: 70px 40px 0 40px;
   }
-  
+
   .text-wrapper-2,
   .text-wrapper-3 {
     font-size: 60px;
   }
-  
+
   .description {
     font-size: 24px;
     width: 100%;
   }
-  
+
   .main-image {
     width: 500px;
     height: 500px;
@@ -1528,28 +1528,28 @@ export default {
     padding: 60px 20px 0 20px;
     text-align: center;
   }
-  
+
   .text-section {
     padding-right: 0;
     margin-bottom: 40px;
   }
-  
+
   .text-wrapper-2,
   .text-wrapper-3 {
     font-size: 40px;
     white-space: normal;
   }
-  
+
   .description {
     font-size: 20px;
     width: 100%;
   }
-  
+
   .main-image {
     width: 300px;
     height: 300px;
   }
-  
+
   .indicators {
     bottom: 20px;
   }
@@ -1559,49 +1559,49 @@ export default {
   .main-content {
     padding: 50px 15px 0 15px;
   }
-  
+
   .text-wrapper-2,
   .text-wrapper-3 {
     font-size: 32px;
   }
-  
+
   .description {
     font-size: 18px;
   }
-  
+
   .service-button {
     font-size: 16px;
     padding: 14px 28px;
   }
-  
+
   .main-image {
     width: 250px;
     height: 250px;
   }
-  
+
   /* 두 번째 페이지 반응형 */
   .pentagon-container {
     width: 90%;
     height: 400px;
   }
-  
+
   .pentagon {
     width: 200px;
     height: 180px;
   }
-  
+
   .pentagon-title {
     font-size: 16px;
   }
-  
+
   .pentagon-subtitle {
     font-size: 14px;
   }
-  
+
   .feature-text {
     font-size: 14px;
   }
-  
+
   .circle-background {
     width: 350px;
     height: 350px;
@@ -1638,4 +1638,4 @@ export default {
     padding: 10px;
   }
 }
-</style> 
+</style>
