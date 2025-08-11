@@ -5,4 +5,15 @@
 *.zip
 *.tar
 __pycache__/
+.ipynb_checkpoints/
+
+# IntelliJ / Eclipse / VSCode 등 IDE 설정
+Backend/.idea/
+Backend/.classpath
+Backend/.project
+Backend/bin/
+
+# OS 자동 생성 파일
+.DS_Store
+Thumbs.db
 .ipynb_checkpoints
