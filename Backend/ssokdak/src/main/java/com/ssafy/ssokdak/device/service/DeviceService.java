@@ -86,7 +86,7 @@ public class DeviceService {
     public ConversationUploadResponse handleConversationJson(String serial, Long childId, ConversationJsonRequest req) {
         LocalDateTime started = inferStartedAt(req);
         LocalDateTime ended   = inferEndedAt(req);
-        String transcript     = buildTranscript(req.getChat_logs());
+        String transcript     = buildTranscript(req.getChatLogs());
 
         // 2-1) Conversation 저장
         Conversation c = new Conversation();
@@ -115,8 +115,8 @@ public class DeviceService {
         c = conversationRepo.save(c);
 
         // 2-2) AudioClip 저장 (Conversation과 연결 없음, segmentText 저장)
-        if (req.getCritical_segments() != null) {
-            for (ConversationJsonRequest.CriticalSegment seg : req.getCritical_segments()) {
+        if (req.getCriticalSegments() != null) {
+            for (ConversationJsonRequest.CriticalSegment seg : req.getCriticalSegments()) {
                 AudioClip clip = new AudioClip();
 
                 // 우선순위: target_keywords → danger_keywords → top_emotion
@@ -127,10 +127,6 @@ public class DeviceService {
 
                 // 파일명에서 날짜(yyyyMMdd) 뽑아 경로 구성: audio/<yyyyMMdd>/<파일명>
                 clip.setAudioPath(buildAudioPathFromFilename(seg.getFile()));
-
-                // start/end time이 JSON에 없으면 비워둠(정책 필요 시 확장)
-                // if (seg.getStartTime() != null) clip.setStartTime(seg.getStartTime());
-                // if (seg.getEndTime()   != null) clip.setEndTime(seg.getEndTime());
 
                 audioClipRepo.save(clip);
             }
@@ -379,11 +375,9 @@ public class DeviceService {
             default -> "미상";
         };
         Integer age = calcAge(c.getBirth());
-        String fw = nvl(c.getFirmwareVersion(), "N/A");
-        String serial = nvl(c.getDeviceSerialNumber(), "N/A");
 
-        return String.format("이름: %s, 나이: %s, 성별: %s, FW: %s, SN: %s",
-                name, ageStr(age), gender, fw, serial);
+        return String.format("이름: %s, 나이: %s, 성별: %s",
+                name, ageStr(age), gender);
     }
 
     private static String nvl(String s, String d) { return (s == null || s.isBlank()) ? d : s; }
@@ -398,8 +392,8 @@ public class DeviceService {
     private static String ageStr(Integer age) { return age == null ? "N/A" : age + "세"; }
 
     private static LocalDateTime inferStartedAt(ConversationJsonRequest req) {
-        if (req.getCritical_segments() == null || req.getCritical_segments().isEmpty()) return null;
-        return req.getCritical_segments().stream()
+        if (req.getCriticalSegments() == null || req.getCriticalSegments().isEmpty()) return null;
+        return req.getCriticalSegments().stream()
                 .map(s -> safeParseIso(s.getTimestamp()))
                 .filter(Objects::nonNull)
                 .min(LocalDateTime::compareTo)
@@ -407,8 +401,8 @@ public class DeviceService {
     }
 
     private static LocalDateTime inferEndedAt(ConversationJsonRequest req) {
-        if (req.getCritical_segments() == null || req.getCritical_segments().isEmpty()) return null;
-        return req.getCritical_segments().stream()
+        if (req.getCriticalSegments() == null || req.getCriticalSegments().isEmpty()) return null;
+        return req.getCriticalSegments().stream()
                 .map(s -> safeParseIso(s.getTimestamp()))
                 .filter(Objects::nonNull)
                 .max(LocalDateTime::compareTo)

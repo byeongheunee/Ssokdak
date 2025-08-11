@@ -17,7 +17,7 @@ import static com.ssafy.ssokdak.child.dto.ConversationReportResponse.*;
 
 @Tag(name = "자녀 리포트 API", description = "자녀의 하루 대화, 감정, 위험 단어 리포트 관련 API")
 @RestController
-@RequestMapping("/api/child")
+@RequestMapping("/api/children") // ← /api/children 권장(원하면 /api/child 유지 가능)
 @RequiredArgsConstructor
 public class ConversationController {
 
@@ -25,12 +25,13 @@ public class ConversationController {
 
     /**
      * 하루치 대화 리포트 조회
+     * GET /api/children/{childId}/date/{yyyyMMdd}
      */
     @Operation(summary = "하루 리포트 조회", description = "선택된 날짜의 감정 분석 결과, GPT 리포트, 위험 감지어 및 음성 정보를 제공합니다.")
-    @GetMapping("/conversation-report")
+    @GetMapping("/{childId}/date/{date}")
     public ConversationReportResponse getDailyReport(
-            @RequestParam Long childId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+            @PathVariable Long childId,
+            @PathVariable @DateTimeFormat(pattern = "yyyyMMdd") LocalDate date
     ) {
         Conversation conversation = conversationService.getDailyReport(childId, date);
         List<AudioClip> clips = conversationService.getAudioClipsByDate(date);
@@ -38,29 +39,27 @@ public class ConversationController {
     }
 
     /**
-     * 최신 리포트 조회 (홈 화면 등)
+     * 최신 리포트 조회
+     * GET /api/children/{childId}/date-latest
      */
     @Operation(summary = "최신 리포트 조회", description = "자녀의 가장 최근 하루 리포트를 조회합니다.")
-    @GetMapping("/conversation-report/latest")
-    public ConversationReportResponse getLatestReport(@RequestParam Long childId,
-                                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    @GetMapping("/{childId}/date-latest")
+    public ConversationReportResponse getLatestReport(@PathVariable Long childId) {
         Conversation conversation = conversationService.getLatestReport(childId);
-        List<AudioClip> clips = conversationService.getAudioClipsByDate(date);
+        List<AudioClip> clips = conversationService.getAudioClipsByDate(conversation.getDate());
         return buildReportResponse(conversation, clips);
     }
 
     /**
-     * 리포트 존재 날짜 목록 (캘린더 마킹용)
+     * 리포트 존재 날짜 목록(캘린더 마킹)
+     * GET /api/children/{childId}/conversations
      */
     @Operation(summary = "리포트 존재 날짜 목록", description = "캘린더에서 표시할 리포트 존재 날짜들을 반환합니다.")
-    @GetMapping("/conversation-report/dates")
-    public List<LocalDate> getReportDates(@RequestParam Long childId) {
+    @GetMapping("/{childId}/conversations")
+    public List<LocalDate> getReportDates(@PathVariable Long childId) {
         return conversationService.getAllReportDates(childId);
     }
 
-    /**
-     * 공통 응답 DTO 빌더
-     */
     private ConversationReportResponse buildReportResponse(Conversation conversation, List<AudioClip> clips) {
         return ConversationReportResponse.builder()
                 .reportText(conversation.getReportText())
@@ -79,6 +78,4 @@ public class ConversationController {
                         .build()).toList())
                 .build();
     }
-
-
 }
