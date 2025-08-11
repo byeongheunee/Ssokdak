@@ -135,10 +135,10 @@ export default {
 
 .password-input {
   width: 100%;
-  height: 48px;
+  height: 3rem; /* 48px */
   padding: 0 1.5rem;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 0.5rem; /* 8px */
   font-size: 1rem;
   font-family: 'Pretendard';
   background-color: white;
@@ -166,10 +166,10 @@ export default {
 }
 
 .input-submit-btn {
-  width: 200px;
-  height: 50px;
+  width: 12.5rem; /* 200px */
+  height: 3.125rem; /* 50px */
   border: none;
-  border-radius: 25px;
+  border-radius: 1.5625rem; /* 25px */
   background-color: #07294e;
   color: white;
   font-size: 1.1rem;
@@ -182,5 +182,53 @@ export default {
 .input-submit-btn:disabled {
     background-color: #ccc;
     cursor: not-allowed;
+}
+
+/* 반응형 디자인 */
+@media (max-width: 768px) {
+    .password-change-form {
+        gap: 1.25rem;
+    }
+    
+    .input-group {
+        gap: 0.875rem;
+    }
+    
+    .password-input {
+        height: 2.75rem; /* 44px */
+        padding: 0 1.25rem;
+    }
+    
+    .input-submit-btn {
+        width: 11rem; /* 176px */
+        height: 2.875rem; /* 46px */
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .password-change-form {
+        gap: 1rem;
+    }
+    
+    .input-group {
+        gap: 0.75rem;
+    }
+    
+    .password-input {
+        height: 2.5rem; /* 40px */
+        padding: 0 1rem;
+        font-size: 0.9rem;
+    }
+    
+    .input-submit-btn {
+        width: 100%;
+        height: 2.75rem; /* 44px */
+        font-size: 0.95rem;
+    }
+    
+    .error-message {
+        font-size: 0.8rem;
+    }
 }
 </style>

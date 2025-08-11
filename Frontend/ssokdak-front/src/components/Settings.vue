@@ -165,9 +165,9 @@ export default {
 
 /* Main Container */
 .settings-content {
-    max-width: 1200px;
+    max-width: 75rem; /* 1200px */
     margin: 0 auto;
-    padding: 60px 60px;
+    padding: 3.75rem 3.75rem; /* 60px 60px */
     display: flex;
     flex-direction: column;
     align-items: start;
@@ -176,12 +176,12 @@ export default {
 /* Page Title */
 .page-title {
     text-align: start;
-    margin-top: 30px;
-    margin-bottom: 30px;
+    margin-top: 1.875rem; /* 30px */
+    margin-bottom: 1.875rem; /* 30px */
 }
 
 .page-title h1 {
-    font-size: 48px;
+    font-size: 3rem; /* 48px */
     font-weight: 700;
     color: #000000;
     line-height: 1.2;
@@ -189,30 +189,30 @@ export default {
 
 /* Message Text */
 .message-text {
-  font-size: 28px;
+  font-size: 1.75rem; /* 28px */
   font-weight: 500;
   color: #000000;
   text-align: start;
-  margin-bottom: 30px;
+  margin-bottom: 1.875rem; /* 30px */
   line-height: 1.4;
 }
 
 /* Content Section */
 .content-section {
   background-color: #ffffff;
-  border-radius: 24px;
-  padding: 40px 0px;
+  border-radius: 1.5rem; /* 24px */
+  padding: 2.5rem 0; /* 40px 0px */
   display: flex;
   flex-direction: column;
   align-items: center;
-  max-width: 800px;
+  max-width: 50rem; /* 800px */
   width: 100%;
   margin: 0 auto;
 }
 
 /* 회원 탈퇴 */
 .withdrawal-section {
-    max-width: 700px;
+    max-width: 43.75rem; /* 700px */
     margin: 0 auto;
     padding: 2rem 1rem;
     display: flex;
@@ -250,10 +250,58 @@ export default {
   color: white;
   border: none;
   outline: none;
-  border-radius: 12px;
-  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  border-radius: 0.75rem; /* 12px */
+  box-shadow: 0 0.25rem 0.375rem rgba(0,0,0,0.1); /* 4px 6px */
   cursor: pointer;
   transition: background-color 0.3s ease;
 }
 
+/* 반응형 디자인 */
+@media (max-width: 1200px) {
+    .settings-content {
+        padding: 3rem 2rem; /* 48px 32px */
+    }
+}
+
+@media (max-width: 768px) {
+    .settings-content {
+        padding: 2rem 1rem; /* 32px 16px */
+    }
+    
+    .page-title h1 {
+        font-size: 2.5rem; /* 40px */
+    }
+    
+    .message-text {
+        font-size: 1.5rem; /* 24px */
+    }
+    
+    .content-section {
+        padding: 2rem 0; /* 32px 0 */
+        border-radius: 1rem; /* 16px */
+    }
+}
+
+@media (max-width: 480px) {
+    .settings-content {
+        padding: 1.5rem 0.75rem; /* 24px 12px */
+    }
+    
+    .page-title h1 {
+        font-size: 2rem; /* 32px */
+    }
+    
+    .message-text {
+        font-size: 1.25rem; /* 20px */
+    }
+    
+    .content-section {
+        padding: 1.5rem 0; /* 24px 0 */
+        border-radius: 0.75rem; /* 12px */
+    }
+    
+    .withdrawal-section {
+        padding: 1.5rem 0.75rem; /* 24px 12px */
+    }
+}
 </style>

@@ -30,11 +30,11 @@ export default {
 
 <style scoped>
 .faq-item {
-  border-radius: 12px;
+  border-radius: 0.75rem; /* 12px */
   border: 1px solid #f0f0f0;
   background-color: #fff;
   margin-bottom: 0.8rem;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+  box-shadow: 0 0.0625rem 0.25rem rgba(0,0,0,0.03); /* 1px 4px */
   overflow: hidden;
   transition: all 0.2s ease-in-out;
 }
@@ -76,5 +76,57 @@ export default {
   line-height: 1.6;
   white-space: pre-wrap;
   text-align: left;
+}
+
+/* 반응형 디자인 */
+@media (max-width: 768px) {
+    .faq-item {
+        border-radius: 0.625rem; /* 10px */
+        margin-bottom: 0.6rem;
+    }
+    
+    .faq-question {
+        padding: 0.875rem;
+        font-size: 0.95rem;
+    }
+    
+    .faq-answer {
+        padding: 0.875rem;
+        font-size: 0.9rem;
+        line-height: 1.5;
+    }
+    
+    .q-label {
+        margin-right: 0.4rem;
+        font-size: 0.95rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .faq-item {
+        border-radius: 0.5rem; /* 8px */
+        margin-bottom: 0.5rem;
+        box-shadow: 0 0.05rem 0.2rem rgba(0,0,0,0.03); /* 0.8px 3.2px */
+    }
+    
+    .faq-question {
+        padding: 0.75rem;
+        font-size: 0.9rem;
+    }
+    
+    .faq-answer {
+        padding: 0.75rem;
+        font-size: 0.85rem;
+        line-height: 1.4;
+    }
+    
+    .q-label {
+        margin-right: 0.3rem;
+        font-size: 0.9rem;
+    }
+    
+    .q-text {
+        font-size: 0.9rem;
+    }
 }
 </style>

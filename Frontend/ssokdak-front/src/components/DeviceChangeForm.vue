@@ -305,7 +305,7 @@ export default {
     background-color: #f9f9f9;
     padding: 1rem;
     border-radius: 1rem;
-    box-shadow: 0 0 4px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 0 0.25rem rgba(0, 0, 0, 0.05); /* 4px */
     justify-content: flex-start;
 }
 
@@ -357,8 +357,8 @@ export default {
 }
 
 .child-radio-option .dot {
-  width: 14px;
-  height: 14px;
+  width: 0.875rem; /* 14px */
+  height: 0.875rem; /* 14px */
   background-color: #e0e0e0;
   border-radius: 50%;
   transition: background-color 0.2s ease;
@@ -372,7 +372,7 @@ export default {
 
 .child-radio-option.selected .dot {
   background-color: #555;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.2); /* 2px 4px */
 }
 
 /* 목소리 변경 */
@@ -380,7 +380,7 @@ export default {
     background-color: #f9f9f9;
     padding: 1rem;
     border-radius: 1rem;
-    box-shadow: 0 0 4px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 0 0.25rem rgba(0, 0, 0, 0.05); /* 4px */
 }
 
 .voice-options {
@@ -407,7 +407,7 @@ export default {
     background-color: #f9f9f9;
     padding: 1rem;
     border-radius: 1rem;
-    box-shadow: 0 0 4px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 0 0.25rem rgba(0, 0, 0, 0.05); /* 4px */
 }
 
 .detect-word-input {
@@ -419,7 +419,7 @@ export default {
 .detect-word-input input {
   flex: 1;
   padding: 0.5rem 1rem;
-  border-radius: 8px;
+  border-radius: 0.5rem; /* 8px */
   border: 1px solid #ccc;
   font-family: 'Pretendard';
   font-size: 1rem;
@@ -430,7 +430,7 @@ export default {
   background-color: #07294e;
   color: white;
   border: none;
-  border-radius: 8px;
+  border-radius: 0.5rem; /* 8px */
   cursor: pointer;
   font-weight: 500;
   font-family: 'Pretendard';
@@ -448,7 +448,7 @@ export default {
   background-color: #f5e6e6;
   color: #333;
   padding: 0.4rem 0.8rem;
-  border-radius: 20px;
+  border-radius: 1.25rem; /* 20px */
   font-size: 0.8rem;
   font-family: 'Pretendard';
   display: inline-flex;
@@ -469,4 +469,117 @@ export default {
   padding: 0;
 }
 
+/* 반응형 디자인 */
+@media (max-width: 1024px) {
+    .device-change-layout {
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+    
+    .left-section, .right-section {
+        flex: none;
+        width: 100%;
+    }
+}
+
+@media (max-width: 768px) {
+    .device-change-form {
+        gap: 1.25rem;
+    }
+    
+    .device-change-layout {
+        gap: 1.25rem;
+    }
+    
+    .right-section {
+        gap: 1.5rem;
+    }
+    
+    .section-label {
+        font-size: 1.1rem;
+    }
+    
+    .section-description {
+        font-size: 0.9rem;
+    }
+    
+    .child-radio-option .dot {
+        width: 0.75rem; /* 12px */
+        height: 0.75rem; /* 12px */
+    }
+    
+    .detect-word-input {
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+    
+    .detect-word-input button {
+        align-self: flex-start;
+    }
+}
+
+@media (max-width: 480px) {
+    .device-change-form {
+        gap: 1rem;
+    }
+    
+    .device-change-layout {
+        gap: 1rem;
+    }
+    
+    .right-section {
+        gap: 1.25rem;
+    }
+    
+    .left-section, .voice-section, .detect-word-section {
+        padding: 0.75rem;
+        border-radius: 0.75rem; /* 12px */
+    }
+    
+    .section-label {
+        font-size: 1rem;
+    }
+    
+    .section-description {
+        font-size: 0.85rem;
+    }
+    
+    .child-name-list {
+        gap: 0.6rem;
+        margin-top: 0.75rem;
+    }
+    
+    .child-radio-option {
+        font-size: 0.9rem;
+        gap: 0.5rem;
+    }
+    
+    .child-radio-option .dot {
+        width: 0.625rem; /* 10px */
+        height: 0.625rem; /* 10px */
+    }
+    
+    .voice-options {
+        gap: 0.6rem;
+    }
+    
+    .voice-option {
+        font-size: 0.9rem;
+    }
+    
+    .detect-word-input input {
+        padding: 0.4rem 0.75rem;
+        font-size: 0.9rem;
+    }
+    
+    .detect-word-input button {
+        padding: 0.4rem 1rem;
+        font-size: 0.9rem;
+    }
+    
+    .detect-tag {
+        padding: 0.3rem 0.6rem;
+        font-size: 0.75rem;
+    }
+}
 </style>

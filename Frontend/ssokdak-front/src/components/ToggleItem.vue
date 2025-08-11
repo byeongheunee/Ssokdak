@@ -50,14 +50,14 @@ export default {
 }
  
 .title {
-    font-size: x-large;
+    font-size: 1.5rem; /* x-large 대신 명시적 크기 */
     color: #000000;
 }
 
 .arrow-icon {
     cursor: pointer;
-    width: 40px;
-    height: 40px;
+    width: 2.5rem; /* 40px */
+    height: 2.5rem; /* 40px */
     transition: transform 0.3s ease;
 }
 
@@ -69,5 +69,36 @@ export default {
   margin-top: 0.5rem;
   padding-left: 1rem;
   color: #555;
+}
+
+/* 반응형 디자인 */
+@media (max-width: 768px) {
+    .title {
+        font-size: 1.25rem; /* 20px */
+    }
+    
+    .arrow-icon {
+        width: 2rem; /* 32px */
+        height: 2rem; /* 32px */
+    }
+}
+
+@media (max-width: 480px) {
+    .toggle-item {
+        padding: 0.75rem 0; /* 12px 0 */
+    }
+    
+    .title {
+        font-size: 1.125rem; /* 18px */
+    }
+    
+    .arrow-icon {
+        width: 1.75rem; /* 28px */
+        height: 1.75rem; /* 28px */
+    }
+    
+    .toggle-content {
+        padding-left: 0.75rem; /* 12px */
+    }
 }
 </style>
