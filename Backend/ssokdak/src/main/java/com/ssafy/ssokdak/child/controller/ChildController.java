@@ -9,6 +9,7 @@ import com.ssafy.ssokdak.global.jwt.JwtUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -175,5 +176,4 @@ public class ChildController {
                 .contentType(MediaType.IMAGE_JPEG)
                 .body(resource);
     }
-
 }
