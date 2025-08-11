@@ -3,10 +3,7 @@ package com.ssafy.ssokdak.login.service;
 import com.ssafy.ssokdak.global.exception.CustomException;
 import com.ssafy.ssokdak.global.exception.ErrorCode;
 import com.ssafy.ssokdak.global.jwt.JwtUtil;
-import com.ssafy.ssokdak.login.dto.LoginRequest;
-import com.ssafy.ssokdak.login.dto.LoginResponse;
-import com.ssafy.ssokdak.login.dto.PasswordChangeRequest;
-import com.ssafy.ssokdak.login.dto.SignupRequest;
+import com.ssafy.ssokdak.login.dto.*;
 import com.ssafy.ssokdak.login.entity.RefreshToken;
 import com.ssafy.ssokdak.login.entity.User;
 import com.ssafy.ssokdak.login.repository.RefreshTokenRepository;
@@ -212,6 +209,19 @@ public class AuthService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
         user.updatePassword(passwordEncoder.encode(newPassword));
+    }
+
+    @Transactional(readOnly = true)
+    public UserDetailResponse getCurrentUser(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        return new UserDetailResponse(
+                user.getUserId(),
+                user.getEmail(),
+                user.getNickname(),
+                user.getCreatedAt()
+        );
     }
 
 }
