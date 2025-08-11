@@ -12,18 +12,16 @@
       />
     </div>
 
-    <!-- 이름 -->
+    <!-- 닉네임 (readonly) -->
     <div class="input-group">
-      <label class="input-label">이름</label>
+      <label class="input-label">닉네임</label>
       <input
         type="text"
         v-model="userInfo.name"
-        class="info-input"
+        class="info-input readonly-input"
         :class="{ 'error': nameError }"
-        required
-        @input="validateName"
+        readonly
       />
-      <div v-if="nameError" class="error-message">*한글만 입력 가능합니다</div>
     </div>
 
     <!-- 프로모션 동의 -->
@@ -32,7 +30,7 @@
       <div class="promo-consent-options">
         <label class="promo-option">
             <label class="switch">
-                <input type="checkbox" v-model="userInfo.promo.phone" />
+                <input type="checkbox" v-model="userInfo.promo.phone" @change="handlePhoneConsent" />
                 <span class="slider"></span>
             </label>
             <span>휴대전화</span>
@@ -40,11 +38,14 @@
         
         <label class="promo-option">
             <label class="switch">
-                <input type="checkbox" v-model="userInfo.promo.email" />
+                <input type="checkbox" v-model="userInfo.promo.email" @change="handleEmailConsent" />
                 <span class="slider"></span>
             </label>
             <span>이메일</span>
         </label>
+      </div>
+      <div class="promo-message">
+        <p>💡 <strong>프로모션 정보 수신 동의</strong>를 선택하지 않으시면 Q&A를 사용하실 수 없고, 서비스 관련 정보를 받으실 수 없습니다.</p>
       </div>
     </div>
 
@@ -53,19 +54,29 @@
       <button
         type="submit"
         class="input-submit-btn"
-        :disabled="!canSubmit"
       >
         저장
       </button>
     </div>
+
+    <!-- 토스트 메시지 -->
+    <Toast 
+      v-if="toast.show"
+      :message="toast.message"
+      :type="toast.type"
+      :duration="toast.duration"
+    />
   </form>
 </template>
 
 <script>
-import axios from "axios"
+import Toast from './Toast.vue';
 
 export default {
   name: 'UserInfoForm',
+  components: {
+    Toast
+  },
   data() {
     return {
       userInfo: {
@@ -77,14 +88,14 @@ export default {
         }
       },
       nameError: false,
-      emailError: false
-    }
-  },
-  computed: {
-    canSubmit() {
-        // 모든 필드가 입력되고 유효성 검사를 통과해야 함
-        return this.userInfo.name &&
-               !this.nameError
+      emailError: false,
+      // 토스트 상태
+      toast: {
+        show: false,
+        message: '',
+        type: 'success',
+        duration: 3000
+      }
     }
   },
   mounted() {
@@ -93,35 +104,68 @@ export default {
   methods: {
     async fetchUserInfo() {
       try {
-        const res = await axios.get("/api/users/me")
-        const data = res.data
+        
+        // 임시 데이터 (API 연결 전)
+        const data = {
+          nickname: '사용자',
+          email: 'user@example.com',
+          promo: {
+            phone: false,
+            email: false
+          }
+        }
 
         this.userInfo = {
           name: data.nickname,
           email: data.email,
+          promo: {
+            phone: data.promo?.phone || false,
+            email: data.promo?.email || false
+          }
         }
       } catch (err) {
         console.error("사용자 정보 불러오기 실패:", err)
       }
     },
-    validateName() {
-        // 한글만 허용하는 정규식
-        const koreanRegex = /^[가-힣\s]*$/
-        if (this.userInfo.name && !koreanRegex.test(this.userInfo.name)) {
-            this.nameError = true
-        } else {
-            this.nameError = false
-        }
+    handlePhoneConsent() {
+      if (this.userInfo.promo.phone) {
+        this.showToast('휴대전화 정보수신 동의하였습니다.', 'success')
+      }
+    },
+    handleEmailConsent() {
+      if (this.userInfo.promo.email) {
+        this.showToast('이메일 정보수신 동의하였습니다.', 'success')
+      }
+    },
+    // 토스트 메시지 표시
+    showToast(message, type = 'success', duration = 3000) {
+      this.toast = {
+        show: false, // 먼저 false로 설정
+        message: '',
+        type: 'success',
+        duration: 3000
+      };
+      
+      // 다음 tick에서 토스트 표시 (Vue 반응성 보장)
+      this.$nextTick(() => {
+        this.toast = {
+          show: true,
+          message,
+          type,
+          duration
+        };
+      });
     },
     async handleSubmit() {
-      if (this.canSubmit) {
-        try {
-          console.log('개인정보 데이터:', this.userInfo)
-          await axios.put("/api/users/me", this.userInfo)    // 업데이트 API 호출
-          alert('개인정보 수정이 완료되었습니다!')
-        } catch (err) {
-          console.error("개인정보 수정 실패:", err)
-        }
+      try {
+        console.log('프로모션 동의 데이터:', this.userInfo.promo)
+
+        // 임시 처리 (API 연결 전)
+        console.log('프로모션 동의 설정 완료')
+        this.showToast('프로모션 정보 수신 동의 설정이 완료되었습니다!', 'success')
+      } catch (err) {
+        console.error("프로모션 동의 설정 실패:", err)
+        this.showToast('프로모션 동의 설정 중 오류가 발생했습니다.', 'error')
       }
     }
   }
@@ -134,6 +178,7 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+  position: relative;
 }
 
 .input-group {
@@ -170,7 +215,9 @@ export default {
 }
 
 .readonly-input {
-    background-color: #9a9a9a;
+    background-color: #f5f5f5;
+    color: #666;
+    cursor: not-allowed;
 }
 
 .readonly-input:focus {
@@ -242,6 +289,21 @@ input:checked + .slider::before {
   color: #333;
 }
 
+.promo-message {
+  background-color: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin-top: 0.5rem;
+}
+
+.promo-message p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #495057;
+  line-height: 1.5;
+  font-family: 'Pretendard';
+}
 
 /* Error Message */
 .error-message {
@@ -282,6 +344,8 @@ input:checked + .slider::before {
   cursor: not-allowed;
 }
 
+
+
 /* 반응형 디자인 */
 @media (max-width: 768px) {
     .user-info-form {
@@ -306,6 +370,8 @@ input:checked + .slider::before {
         height: 2.875rem; /* 46px */
         font-size: 1rem;
     }
+    
+
 }
 
 @media (max-width: 480px) {
@@ -347,6 +413,11 @@ input:checked + .slider::before {
     
     input:checked + .slider::before {
         transform: translateX(1.125rem); /* 18px */
+    }
+    
+    .toast-message {
+        padding: 0.875rem 1.25rem;
+        font-size: 0.85rem;
     }
 }
 </style>

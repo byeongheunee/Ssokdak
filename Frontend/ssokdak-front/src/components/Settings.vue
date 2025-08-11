@@ -16,7 +16,7 @@
         
         <!-- Content Section -->
         <div class="content-section">
-            <ToggleItem title="개인정보 수정">
+            <ToggleItem title="개인정보 조회">
                 <UserInfoForm/>
             </ToggleItem>
 
