@@ -70,6 +70,8 @@
 </template>
 
 <script>
+import { logout } from '../api/user.js';
+
 export default {
   name: "Header",
   props: {
@@ -98,8 +100,29 @@ export default {
     navigateToSettings() {
       this.$emit('navigateToPage', 'settings')
     },
-    handleLogout() {
-      this.$emit('logout')
+    async handleLogout() {
+      try {
+        // 로그아웃 API 호출
+        await logout();
+        
+        // 로컬 스토리지에서 토큰 제거
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        
+        // 부모 컴포넌트에 로그아웃 이벤트 발생
+        this.$emit('logout');
+        
+        console.log('로그아웃이 성공적으로 처리되었습니다.');
+      } catch (error) {
+        console.error('로그아웃 처리 중 오류가 발생했습니다:', error);
+        
+        // API 호출이 실패해도 로컬 토큰은 제거
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        
+        // 부모 컴포넌트에 로그아웃 이벤트 발생
+        this.$emit('logout');
+      }
     }
   },
   computed: {

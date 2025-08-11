@@ -1,7 +1,7 @@
 <template>
   <div class="child-info-page">
     <!-- Header Component -->
-    <Header :isLoggedIn="true" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
+    <Header :isLoggedIn="isLoggedIn" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
     
     <!-- Main Content -->
     <div class="main-container">
@@ -272,6 +272,12 @@ import Header from './Header.vue'
 import { getChildren, createChild, updateChild, deleteChild as deleteChildApi, addDetectWord, getDetectWords, getChildDetail, getChildDescriptions, getChildProfileImage, deleteDetectWord  } from '../api/user'
 
 export default {
+  props: {
+    isLoggedIn: {
+      type: Boolean,
+      default: false
+    }
+  },
   name: 'ChildInfo',
   components: {
     Header

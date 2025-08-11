@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, nextTick } from 'vue'
 import MainPage from './components/MainPage.vue'
 import LoginPage from './components/LoginPage.vue'
 import SignupPage from './components/SignupPage.vue'
@@ -95,12 +95,14 @@ const handleLoginSuccess = () => {
 }
 
 // 로그아웃 처리
-const handleLogout = () => {
+const handleLogout = async () => {
   console.log('로그아웃')
   localStorage.removeItem('accessToken')
   localStorage.removeItem('refreshToken')
   localStorage.removeItem('userInfo')
   isLoggedIn.value = false
+  // 헤더가 먼저 재렌더링되도록 다음 사이클까지 대기
+  await nextTick()
   showMainPage()
 }
 </script>
@@ -134,7 +136,9 @@ const handleLogout = () => {
     />
     <ChildInfo 
       v-if="currentPage === 'child-info'" 
+      :isLoggedIn="isLoggedIn" 
       @navigate-to-page="handlePageNavigation"
+      @logout="handleLogout"
     />
     <Dashboard 
       v-if="currentPage === 'dashboard'" 

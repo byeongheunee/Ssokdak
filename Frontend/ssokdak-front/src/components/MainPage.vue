@@ -1,7 +1,7 @@
 <template>
   <div class="main-page">
     <!-- Header Component -->
-    <Header :isLoggedIn="isLoggedIn" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
+    <Header :isLoggedIn="isLoggedIn" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
     
     <!-- Main Content 1 -->
     <div class="main-content">
@@ -15,7 +15,7 @@
           부모님께 실시간 성장 리포트를 전달합니다
         </p>
         <div class="button-wrapper">
-          <button class="service-button">서비스 시작하기</button>
+          <button class="service-button" @click="handleServiceStart">서비스 시작하기</button>
         </div>
       </div>
 
@@ -325,6 +325,16 @@ export default {
       // 로그인 후 페이지 네비게이션 처리
       console.log('MainPage에서 네비게이션 이벤트 발생:', pageName)
       this.$emit('navigateToPage', pageName)
+    },
+    handleServiceStart() {
+      // 로그인 여부에 따라 동작 분기
+      if (this.isLoggedIn) {
+        // 로그인 상태면 자녀 정보 페이지로 이동
+        this.$emit('navigateToPage', 'childInfo')
+      } else {
+        // 비로그인 상태면 로그인 페이지로 이동
+        this.$emit('show-login')
+      }
     },
     handleLogout() {
       // 로그아웃 이벤트 처리
