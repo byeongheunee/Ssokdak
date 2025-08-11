@@ -1,0 +1,87 @@
+pipeline {
+    agent any
+
+    tools {
+        jdk 'jdk21'  // Jenkins Tools에서 설정한 JDK 이름
+    }
+
+    environment {
+        DB_USERNAME   = credentials('db-username')
+        DB_PASSWORD   = credentials('db-password')
+        JWT_SECRET    = credentials('jwt-secret')
+        MAIL_USERNAME = credentials('mail-username')
+        MAIL_PASSWORD = credentials('mail-password')
+    }
+
+    stages {
+        stage('Clone Repository') {
+            steps {
+                git branch: 'master',
+                    url: 'https://lab.ssafy.com/s13-webmobile3-sub1/S13P11A103.git',
+                    credentialsId: 'gitlab-ksy-token'
+            }
+        }
+
+        stage('Check Java') {
+            steps {
+                sh 'java --version'
+            }
+        }
+
+        stage('Backend Build') {
+            steps {
+                dir('Backend/ssokdak') {
+                    sh 'chmod +x gradlew'
+                    sh './gradlew clean build'
+                }
+            }
+        }
+
+        stage('List Build Output') {
+            steps {
+                dir('Backend/ssokdak/build/libs') {
+                    sh 'ls -al'
+                }
+            }
+        }
+
+        stage('Docker Build & Run') {
+            steps {
+                dir('Backend/ssokdak') {
+                     sh '''
+                        echo "[Docker 이미지 빌드 시작]"
+                        docker build -t ssokdak-back .
+        
+                        echo "[기존 컨테이너 정리]"
+                        docker stop ssokdak-back || true
+                        docker rm ssokdak-back || true
+        
+                        echo "[새 컨테이너 실행]"
+                        docker run -d -p 8080:8080 \
+                            --name ssokdak-back \
+                            --network ssokdak-net \
+                            -v /home/ubuntu/images:/app/images \
+                            -e JWT_SECRET=$JWT_SECRET \
+                            -e DB_USERNAME=$DB_USERNAME \
+                            -e DB_PASSWORD=$DB_PASSWORD \
+                            -e MAIL_USERNAME=$MAIL_USERNAME \
+                            -e MAIL_PASSWORD=$MAIL_PASSWORD \
+                            ssokdak-back
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            sh '''
+                echo "[빌드 후 Docker 고아 이미지 정리]"
+                docker image prune -f || true
+
+                echo "[빌드 캐시 정리]"
+                docker builder prune -af || true
+            '''
+        }
+    }
+}
