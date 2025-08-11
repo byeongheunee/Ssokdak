@@ -1,5 +1,5 @@
 <script setup>
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, onMounted } from 'vue'
 import MainPage from './components/MainPage.vue'
 import LoginPage from './components/LoginPage.vue'
 import SignupPage from './components/SignupPage.vue'
@@ -12,6 +12,18 @@ import Settings from './components/Settings.vue'
 const currentPage = ref('main') // 'main', 'login', 'signup', 'signup-step2', 'child-info', 'dashboard'
 const isLoggedIn = ref(false) // 로그인 상태를 false로 변경 (로그아웃 상태)
 const pageKey = ref(0) // 페이지 강제 리렌더링을 위한 키
+
+// 초기 로그인 상태 확인
+const checkLoginStatus = () => {
+  const accessToken = localStorage.getItem('accessToken')
+  isLoggedIn.value = !!accessToken
+  console.log('초기 로그인 상태 확인:', isLoggedIn.value)
+}
+
+// 컴포넌트 마운트 시 로그인 상태 확인
+onMounted(() => {
+  checkLoginStatus()
+})
 
 const showLoginPage = () => {
   currentPage.value = 'login'
@@ -55,7 +67,7 @@ const showSettingsPage = () => {
 }
 
 
-// 로그인 후 페이지 네비게이션 처리
+// 페이지 네비게이션 이벤트 처리
 const handlePageNavigation = (pageName, payload) => {
   console.log('네비게이션 요청:', pageName, payload)
   if (pageName === 'main') {
@@ -66,6 +78,8 @@ const handlePageNavigation = (pageName, payload) => {
     showChildInfoPage()
   } else if (pageName === 'settings') {
     showSettingsPage()
+  } else if (pageName === 'login') {
+    showLoginPage()
   }
 }
 
@@ -142,7 +156,9 @@ const handleLogout = async () => {
     />
     <Dashboard 
       v-if="currentPage === 'dashboard'" 
+      :isLoggedIn="isLoggedIn"
       @navigate-to-page="handlePageNavigation"
+      @logout="handleLogout"
     />
     <Settings 
       v-if="currentPage === 'settings'" 

@@ -1,166 +1,190 @@
 <template>
   <div class="dashboard-page">
-    <!-- Header Component -->
-    <Header :isLoggedIn="true" :userName="userName" @navigateToPage="handlePageNavigation" />
-    
-    <!-- Main Container -->
-    <div class="main-container">
-      <!-- Information Section -->
-      <div class="info-section">
-        <div class="info-card">
-          <h2>Information</h2>
-          <div class="profile-info">
-            <div class="profile-image">
-              <img :src="childInfo.profileImage" :alt="childInfo.name" />
-            </div>
-            <div class="profile-details">
-              <h3>{{ childInfo.name }}</h3>
-              <p>등록 인형: {{ childInfo.toyType }}</p>
-              <p>감지어: {{ childInfo.category }}</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Calendar Section -->
-        <div class="calendar-section">
-          <h2>Calendar</h2>
-          <div class="calendar-container">
-            <div class="calendar-header">
-              <button @click="previousMonth">‹</button>
-              <span>{{ currentMonthYear }}</span>
-              <button @click="nextMonth">›</button>
-            </div>
-            <div class="calendar-grid">
-              <div class="day-header" v-for="day in ['일', '월', '화', '수', '목', '금', '토']" :key="day">
-                {{ day }}
-              </div>
-              <div 
-                class="calendar-day" 
-                v-for="day in calendarDays" 
-                :key="day.date"
-                :class="{ 
-                  'selected': day.isSelected, 
-                  'has-record': day.hasRecord,
-                  'other-month': !day.isCurrentMonth
-                }"
-                @click="selectDate(day)"
-              >
-                {{ day.day }}
-              </div>
-            </div>
-          </div>
-        </div>
+    <!-- 로그인하지 않은 경우 접근 제한 -->
+    <div v-if="!isLoggedIn" class="access-denied">
+      <div class="access-denied-content">
+        <h2>로그인이 필요합니다</h2>
+        <p>Dashboard에 접근하려면 먼저 로그인해주세요.</p>
+        <button @click="goToLogin" class="login-btn">로그인하기</button>
       </div>
+    </div>
 
-      <!-- Daily Record Section -->
-      <div class="daily-record-section">
-        <h2>Daily Record</h2>
-        <div class="date-navigation">
-          <button @click="previousDay">‹</button>
-          <span>{{ formattedSelectedDate }}</span>
-          <button @click="nextDay">›</button>
-        </div>
-        <div class="record-list">
-          <div 
-            class="record-item" 
-            v-for="record in dailyRecords" 
-            :key="record.id"
-          >
-          <div class="record-content">
-              <div class="record-time">{{ record.time }}</div>
-              <button class="record-play-btn" @click="playRecording(record)">
-                <img src="/images/record.png" alt="재생" />
-              </button>
-              <div class="record-text">
-                <p>{{ getRecordText(record) }}</p>
+    <!-- 로그인한 경우 Dashboard 표시 -->
+    <template v-else>
+      <!-- Header Component -->
+      <Header 
+          :isLoggedIn="isLoggedIn" 
+          :userName="userName" 
+          @navigateToPage="handlePageNavigation"
+          @logout="handleLogout"
+      />
+
+      <!-- Main Container -->
+      <div class="main-container">
+        <!-- Information Section -->
+        <div class="info-section">
+          <div class="info-card">
+            <h2>Information</h2>
+            <div class="profile-info">
+              <div class="profile-image">
+                <img :src="childInfo.profileImage" :alt="childInfo.name" />
               </div>
-              <div class="record-actions">
-                <button class="delete-btn" @click="deleteRecord(record)" title="녹음 기록 삭제">
-                  🗑️
-                </button>
-                <button class="download-btn">↓</button>
+              <div class="profile-details">
+                <h3>{{ childInfo.name }}</h3>
+                <p>등록 인형: {{ childInfo.toyType }}</p>
+                <p>감지어: {{ childInfo.category }}</p>
               </div>
             </div>
           </div>
-        </div>
-      </div>
 
-      <!-- Report and Emotion Section -->
-      <div class="report-emotion-container">
-        <!-- Daily Report Section -->
-        <div class="daily-report-section">
-          <h2>Daily Report</h2>
-          
-          <!-- 오늘의 하이라이트 -->
-          <div class="report-item">
-            <div class="report-header">
-              <div class="report-icon">⭐</div>
-              <h3>오늘의 하이라이트</h3>
-            </div>
-            <div class="report-content">
-              <p>{{ dailyReport.highlight }}</p>
-            </div>
-          </div>
-
-          <!-- 대화 패턴 분석 -->
-          <div class="report-item">
-            <div class="report-header">
-              <div class="report-icon">💬</div>
-              <h3>대화 패턴 분석</h3>
-            </div>
-            <div class="report-content">
-              <p>{{ dailyReport.pattern }}</p>
-            </div>
-          </div>
-
-          <div class="report-item">
-            <div class="report-header">
-              <div class="report-icon">💬</div>
-              <h3>추천 육아 방향</h3>
-            </div>
-            <div class="report-content">
-              <p>{{ dailyReport.pattern2 }}</p>
-            </div>
-          </div>
-        </div>
-
-                 <!-- Emotion Status Section -->
-         <div class="emotion-status-section">
-           <h2>Emotion Status</h2>
-
-           <div class="emotion-chart-wrapper">
-            <div class="emotion-chart">
-              <canvas ref="emotionChart" width="200" height="200"></canvas>
-            </div>
-            <div class="emotion-legend">
-              <div class="legend-item" v-for="(value, emotion) in emotionData" :key="emotion">
-                <div class="legend-color" :style="{ backgroundColor: getEmotionColor(emotion) }"></div>
-                <div class="legend-text">
-                  <span class="emotion-name">{{ getEmotionName(emotion) }}</span>
-                  <span class="emotion-percent">{{ Math.round((value / getTotalEmotion()) * 100) }}%</span>
+          <!-- Calendar Section -->
+          <div class="calendar-section">
+            <h2>Calendar</h2>
+            <div class="calendar-container">
+              <div class="calendar-header">
+                <button @click="previousMonth">‹</button>
+                <span>{{ currentMonthYear }}</span>
+                <button @click="nextMonth">›</button>
+              </div>
+              <div class="calendar-grid">
+                <div class="day-header" v-for="day in ['일', '월', '화', '수', '목', '금', '토']" :key="day">
+                  {{ day }}
+                </div>
+                <div 
+                  class="calendar-day" 
+                  v-for="day in calendarDays" 
+                  :key="day.date"
+                  :class="{ 
+                    'selected': day.isSelected, 
+                    'has-record': day.hasRecord,
+                    'other-month': !day.isCurrentMonth
+                  }"
+                  @click="selectDate(day)"
+                >
+                  {{ day.day }}
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Daily Record Section -->
+        <div class="daily-record-section">
+          <h2>Daily Record</h2>
+          <div class="date-navigation">
+            <button @click="previousDay">‹</button>
+            <span>{{ formattedSelectedDate }}</span>
+            <button @click="nextDay">›</button>
+          </div>
+          <div class="record-list">
+            <div 
+              class="record-item" 
+              v-for="record in dailyRecords" 
+              :key="record.id"
+            >
+            <div class="record-content">
+                <div class="record-time">{{ record.time }}</div>
+                <button class="record-play-btn" @click="playRecording(record)">
+                  <img src="/images/record.png" alt="재생" />
+                </button>
+                <div class="record-text">
+                  <p>{{ getRecordText(record) }}</p>
+                </div>
+                <div class="record-actions">
+                  <button class="delete-btn" @click="deleteRecord(record)" title="녹음 기록 삭제">
+                    🗑️
+                  </button>
+                  <button class="download-btn">↓</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Report and Emotion Section -->
+        <div class="report-emotion-container">
+          <!-- Daily Report Section -->
+          <div class="daily-report-section">
+            <h2>Daily Report</h2>
+            
+            <!-- 오늘의 하이라이트 -->
+            <div class="report-item">
+              <div class="report-header">
+                <div class="report-icon">⭐</div>
+                <h3>오늘의 하이라이트</h3>
+              </div>
+              <div class="report-content">
+                <p>{{ dailyReport.highlight }}</p>
+              </div>
+            </div>
+
+            <!-- 대화 패턴 분석 -->
+            <div class="report-item">
+              <div class="report-header">
+                <div class="report-icon">💬</div>
+                <h3>대화 패턴 분석</h3>
+              </div>
+              <div class="report-content">
+                <p>{{ dailyReport.pattern }}</p>
+              </div>
+            </div>
+
+            <div class="report-item">
+              <div class="report-header">
+                <div class="report-icon">💬</div>
+                <h3>추천 육아 방향</h3>
+              </div>
+              <div class="report-content">
+                <p>{{ dailyReport.pattern2 }}</p>
+              </div>
+            </div>
+          </div>
+
+                   <!-- Emotion Status Section -->
+           <div class="emotion-status-section">
+             <h2>Emotion Status</h2>
+
+             <div class="emotion-chart-wrapper">
+              <div class="emotion-chart">
+                <canvas ref="emotionChart" width="200" height="200"></canvas>
+              </div>
+              <div class="emotion-legend">
+                <div class="legend-item" v-for="(value, emotion) in emotionData" :key="emotion">
+                  <div class="legend-color" :style="{ backgroundColor: getEmotionColor(emotion) }"></div>
+                  <div class="legend-text">
+                    <span class="emotion-name">{{ getEmotionName(emotion) }}</span>
+                    <span class="emotion-percent">{{ Math.round((value / getTotalEmotion()) * 100) }}%</span>
+                  </div>
+                </div>
+              </div>
+             </div>
            </div>
-         </div>
+        </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <script>
-import Header from './Header.vue'
+import { ref, onMounted } from 'vue';
+import Header from './Header.vue';
+import { getUserInfo } from '../api/user.js';
 
 export default {
   name: 'Dashboard',
   components: {
     Header
   },
+  props: {
+    isLoggedIn: {
+      type: Boolean,
+      required: true
+    }
+  },
+  emits: ['logout', 'navigate-to-page'],
   data() {
     return {
-      // 사용자 정보
-      userName: '이싸피',
-      
+      userName: '사용자',
       // 아기 정보
       childInfo: {
         name: '이싸피',
@@ -205,8 +229,8 @@ export default {
       // 일일 리포트
       dailyReport: {
         highlight: '오늘 하루 동안 매우 안정적이고 긍정적인 감정 상태를 보였습니다. 위험 요소나 우려할 만한 행동 패턴은 발견되지 않았으며, 연령대에 적합한 호기심과 활발함을 보여주었습니다.',
-        pattern: '주로 놀이와 관련된 대화가 많았으며, "재밌어", "좋아", "신나" 같은 긍정적인 표현을 자주 사용했습니다. 질문을 많이 하는 모습을 통해 건강한 호기심을 확인할 수 있었고, 예의바른 언어 사용도 돋보였습니다.',
-        pattern2: '주로 놀이와 관련된 대화가 많았으며, "재밌어", "좋아", "신나" 같은 긍정적인 표현을 자주 사용했습니다. 질문을 많이 하는 모습을 통해 건강한 호기심을 확인할 수 있었고, 예의바른 언어 사용도 돋보였습니다.'
+        pattern: '주로 놀이와 관련된 대화가 많았으며, "재밌어", "좋아", "신나" 같은 긍정적인 표현을 자주 사용했습니다. 질문을 많이 하는 모습을 통해 건강한 호기심을 확인할 수 있었고, 예의바른 언어 사용도 돋보였습니다.',
+        pattern2: '주로 놀이와 관련된 대화가 많았으며, "재밌어", "좋아", "신나" 같은 긍정적인 표현을 자주 사용했습니다. 질문을 많이 하는 모습을 통해 건강한 호기심을 확인할 수 있었고, 예의바른 언어 사용도 돋보였습니다.'
       },
       
              // 감정 상태 데이터
@@ -255,14 +279,41 @@ export default {
       return this.formatDateToYYYYMMDD(this.selectedDate);
     }
   },
-  mounted() {
+  async mounted() {
+    // 로그인한 경우에만 사용자 정보를 가져옵니다
+    if (this.isLoggedIn) {
+      await this.fetchUserInfo();
+    }
     this.drawEmotionChart();
     this.setTodayDate();
   },
   methods: {
+    // 사용자 정보 가져오기
+    async fetchUserInfo() {
+      try {
+        const response = await getUserInfo();
+        this.userName = response.data.nickname || '사용자';
+      } catch (error) {
+        console.error('사용자 정보 가져오기 실패:', error);
+        this.userName = '사용자';
+      }
+    },
+
+    // 로그아웃 이벤트 처리
+    handleLogout() {
+      this.$emit('logout');
+    },
+
+    // 페이지 네비게이션 이벤트 처리
     handlePageNavigation(pageName, payload) {
       console.log('Dashboard에서 네비게이션 요청:', pageName, payload);
+      // 부모 컴포넌트로 이벤트를 다시 전달
       this.$emit('navigate-to-page', pageName, payload);
+    },
+
+    // 로그인 페이지로 이동
+    goToLogin() {
+      this.$emit('navigate-to-page', 'login');
     },
     
     formatDateToYYYYMMDD(date) {
@@ -430,6 +481,56 @@ export default {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+}
+
+/* 접근 제한 스타일 */
+.access-denied {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  width: 100vw;
+  background-color: #f5f5f5;
+}
+
+.access-denied-content {
+  text-align: center;
+  background: white;
+  padding: 60px 40px;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  max-width: 400px;
+  width: 90%;
+}
+
+.access-denied-content h2 {
+  font-size: 24px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 16px;
+}
+
+.access-denied-content p {
+  font-size: 16px;
+  color: #666;
+  margin-bottom: 24px;
+  line-height: 1.5;
+}
+
+.login-btn {
+  background-color: #FF6B35;
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.login-btn:hover {
+  background-color: #E55A2B;
 }
 
 .main-container {
