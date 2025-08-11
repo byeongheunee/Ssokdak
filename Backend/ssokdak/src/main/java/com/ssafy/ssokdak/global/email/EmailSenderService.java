@@ -1,7 +1,9 @@
 package com.ssafy.ssokdak.global.email;
 
 import jakarta.mail.MessagingException;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeUtility;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,6 +12,8 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
+import java.io.UnsupportedEncodingException;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -17,8 +21,7 @@ public class EmailSenderService {
 
     private final JavaMailSender mailSender;
 
-    @Value("${app.name:쏙닥}")
-    private String appName;
+    private final String appName = "쏙닥";
 
     // 기존 텍스트 이메일 (호환성 유지)
     public void sendEmail(String to, String subject, String text) {
@@ -42,34 +45,38 @@ public class EmailSenderService {
             log.error("HTML 이메일 발송 실패, 텍스트로 재시도: {}", e.getMessage());
             // 폴백: HTML 실패 시 텍스트 이메일
             sendEmail(to, "[" + appName + "] 이메일 인증코드",
-                    "인증코드: " + verificationCode + "\n5분 이내에 입력해주세요.");
+                    "인증코드: " + verificationCode + "\n3분 이내에 입력해주세요.");
         }
     }
 
-    // HTML 이메일 발송 공통 메서드
-    private void sendHtmlEmail(String to, String subject, String htmlContent) throws MessagingException {
+    // HTML 이메일 발송 공통 메서드 - 인코딩 문제 수정
+    private void sendHtmlEmail(String to, String subject, String htmlContent) throws MessagingException, UnsupportedEncodingException {
         MimeMessage message = mailSender.createMimeMessage();
-        MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+        MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
 
         helper.setTo(to);
         helper.setSubject(subject);
         helper.setText(htmlContent, true);
-        helper.setFrom(appName + " <noreply@ssokdak.com>");
+        helper.setFrom(new InternetAddress("ssokdak103@gmail.com", appName, "UTF-8"));
 
         mailSender.send(message);
     }
 
     private String createVerificationEmailContent(String verificationCode) {
-        String appName = "쏙닥";
+        // 이모지를 HTML 엔티티로 변경
+        String lockEmoji = "&#128272;"; // 🔐
+
         return """
     <!DOCTYPE html>
     <html lang="ko">
     <head>
         <meta charset="UTF-8">
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>%1$s 이메일 인증</title>
     </head>
-    <body style="background-color:#f9fafb; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+    <body style="background-color:#f9fafb; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans KR',sans-serif;">
     <table width="100%%" cellpadding="0" cellspacing="0" border="0">
         <tr>
             <td style="padding:40px 20px;">
@@ -80,7 +87,7 @@ public class EmailSenderService {
                     <tr>
                         <td style="background-color:#f8fafc; padding:36px 36px 32px 36px; text-align:center; border-radius:12px 12px 0 0; border-bottom:1px solid #e2e8f0;">
                             <div style="background-color:#1e3a8a; color:white; font-size:12px; padding:6px 14px; border-radius:16px; display:inline-block; margin-bottom:16px; font-weight:500;">
-                                🔐 보안 인증
+                                %3$s 보안 인증
                             </div>
                             <h1 style="font-size:22px; font-weight:600; color:#1e293b; margin:0 0 6px 0; letter-spacing:-0.2px;">
                                 %1$s
@@ -135,7 +142,7 @@ public class EmailSenderService {
                                 문의: <a href="mailto:ssokdaka103@gmail.com" style="color:#1e3a8a; text-decoration:none;">ssokdaka103@gmail.com</a>
                             </p>
                             <p style="color:#9ca3af; font-size:11px; margin:0;">
-                                © 2025 %1$s. All rights reserved.
+                                &copy; 2025 %1$s. All rights reserved.
                             </p>
                         </td>
                     </tr>
@@ -145,7 +152,6 @@ public class EmailSenderService {
     </table>
     </body>
     </html>
-    """.formatted(appName, verificationCode);
+    """.formatted(this.appName, verificationCode, lockEmoji);
     }
-
 }

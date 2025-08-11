@@ -1,0 +1,51 @@
+pipeline {
+  agent any
+  options { timestamps() }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        git branch: 'master',
+            url: 'https://lab.ssafy.com/s13-webmobile3-sub1/S13P11A103.git',
+            credentialsId: 'gitlab-ksy-token'   // 네가 쓰는 동일 크레덴셜
+      }
+    }
+
+    stage('Build Frontend Docker image') {
+      steps {
+        dir('Frontend/ssokdak-front') {
+          sh '''
+            echo "[프론트 Docker 이미지 빌드]"
+            docker build -t ssokdak-frontend:latest .
+          '''
+        }
+      }
+    }
+
+    stage('Run Frontend container') {
+      steps {
+        sh '''
+          echo "[기존 프론트 컨테이너 정리]"
+          docker rm -f ssokdak-frontend || true
+
+          echo "[프론트 컨테이너 기동]"
+          docker run -d --name ssokdak-frontend \
+            --network ssokdak-net \
+            ssokdak-frontend:latest
+        '''
+      }
+    }
+  }
+
+  post {
+    success {
+      sh '''
+        echo "[빌드 후 Docker 고아 이미지 정리]"
+        docker image prune -f || true
+
+        echo "[빌드 캐시 정리]"
+        docker builder prune -af || true
+      '''
+    }
+  }
+}
