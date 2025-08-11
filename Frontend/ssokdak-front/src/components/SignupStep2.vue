@@ -28,20 +28,50 @@
             <div v-if="nameError" class="error-message">*한글만 입력 가능합니다</div>
           </div>
           
-          <!-- 이메일 Input -->
+          <!-- 이메일 Input + 인증 -->
           <div class="input-group">
             <label class="input-label">이메일</label>
-            <input
-              type="email"
-              v-model="signupData.email"
-              placeholder=""
-              class="signup-input"
-              :class="{ 'error': emailError }"
-              required
-              @input="validateEmail"
-              @blur="validateEmail"
-            />
+            <div class="email-row">
+              <input
+                type="email"
+                v-model="signupData.email"
+                placeholder=""
+                class="signup-input"
+                :class="{ 'error': emailError }"
+                :disabled="isEmailVerified"
+                required
+                @input="onEmailInput"
+                @blur="validateEmail"
+              />
+              <button
+                type="button"
+                id="verify_button"
+                class="verify-btn"
+                :disabled="emailError || !signupData.email || isEmailSending || isEmailVerified"
+                @click="sendVerificationCode"
+              >
+                {{ isEmailVerified ? '인증완료' : (isEmailSending ? '전송 중...' : '인증번호 전송') }}
+              </button>
+            </div>
             <div v-if="emailError" class="error-message">*올바른 이메일 형식이 아닙니다</div>
+
+            <!-- 인증 코드 입력/확인 -->
+            <div v-if="isEmailSent && !isEmailVerified" class="code-row">
+              <input
+                type="text"
+                v-model="verificationCode"
+                placeholder="인증번호 입력"
+                class="signup-input code-input"
+              />
+              <button
+                type="button"
+                class="verify-btn"
+                :disabled="!verificationCode || isVerifying"
+                @click="verifyCode"
+              >
+                {{ isVerifying ? '확인 중...' : '인증 확인' }}
+              </button>
+            </div>
           </div>
           
           <!-- 비밀번호 Input -->
@@ -90,6 +120,7 @@
 
 <script>
 import Header from './Header.vue'
+import { signup, sendEmailVerification, verifyEmail } from '../api/user'
 
 export default {
   name: 'SignupStep2',
@@ -106,7 +137,13 @@ export default {
       },
       nameError: false,
       emailError: false,
-      passwordConfirmError: false
+      passwordConfirmError: false,
+      // 이메일 인증 상태
+      isEmailSending: false,
+      isEmailSent: false,
+      isVerifying: false,
+      isEmailVerified: false,
+      verificationCode: ''
     }
   },
   computed: {
@@ -118,8 +155,9 @@ export default {
              this.signupData.passwordConfirm &&
              !this.nameError &&
              !this.emailError &&
-             !this.passwordConfirmError &&
-             this.signupData.password === this.signupData.passwordConfirm
+              !this.passwordConfirmError &&
+              this.signupData.password === this.signupData.passwordConfirm &&
+              this.isEmailVerified
     }
   },
   methods: {
@@ -143,6 +181,13 @@ export default {
         this.nameError = false
       }
     },
+    onEmailInput() {
+      // 입력 중에는 인증 상태 초기화
+      this.isEmailVerified = false
+      this.isEmailSent = false
+      this.verificationCode = ''
+      this.validateEmail()
+    },
     validateEmail() {
       // 이메일 형식 검증
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -150,6 +195,35 @@ export default {
         this.emailError = true
       } else {
         this.emailError = false
+      }
+    },
+    async sendVerificationCode() {
+      if (this.emailError || !this.signupData.email) return
+      try {
+        this.isEmailSending = true
+        await sendEmailVerification(this.signupData.email)
+        this.isEmailSent = true
+        alert('인증번호가 이메일로 전송되었습니다.')
+      } catch (e) {
+        console.error('인증번호 전송 실패:', e)
+        alert(e?.response?.data?.message || '인증번호 전송에 실패했습니다.')
+      } finally {
+        this.isEmailSending = false
+      }
+    },
+    async verifyCode() {
+      if (!this.verificationCode) return
+      try {
+        this.isVerifying = true
+        await verifyEmail(this.signupData.email, this.verificationCode)
+        this.isEmailVerified = true
+        alert('이메일 인증이 완료되었습니다.')
+      } catch (e) {
+        console.error('이메일 인증 실패:', e)
+        alert(e?.response?.data?.message || '인증번호가 올바르지 않습니다.')
+        this.isEmailVerified = false
+      } finally {
+        this.isVerifying = false
       }
     },
     validatePasswordConfirm() {
@@ -160,13 +234,36 @@ export default {
         this.passwordConfirmError = false
       }
     },
-    handleSubmit() {
+    async handleSubmit() {
       if (this.canSubmit) {
-        console.log('회원가입 데이터:', this.signupData)
-        // 여기에 실제 회원가입 API 호출 로직 추가
-        alert('회원가입이 완료되었습니다!')
-        // 로그인 페이지나 메인페이지로 이동
-        this.$emit('show-login')
+        try {
+          console.log('회원가입 데이터:', this.signupData)
+          
+          // 백엔드 API 형식에 맞게 데이터 변환 (name -> nickname)
+          const signupData = {
+            email: this.signupData.email,
+            password: this.signupData.password,
+            nickname: this.signupData.name // name을 nickname으로 변환
+          }
+          
+          const response = await signup(signupData)
+          console.log('회원가입 성공:', response.data)
+          alert('회원가입이 완료되었습니다!')
+          this.$emit('show-login')
+        } catch (error) {
+          console.error('회원가입 실패:', error)
+          let errorMessage = '회원가입에 실패했습니다.'
+          
+          if (error.response?.data?.message) {
+            errorMessage = error.response.data.message
+          } else if (error.response?.status === 409) {
+            errorMessage = '이미 존재하는 이메일입니다.'
+          } else if (error.response?.status === 400) {
+            errorMessage = '입력 정보를 확인해주세요.'
+          }
+          
+          alert(errorMessage)
+        }
       }
     }
   }
@@ -223,6 +320,52 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+/* 이메일 행: 인풋과 버튼을 한 줄에 정렬 */
+.email-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
+/* 인증 코드 행: 인풋과 버튼 균형 */
+.code-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
+/* 인증 버튼 스타일 */
+.verify-btn {
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid #07294e;
+  border-radius: 8px;
+  background-color: #07294e;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-family: 'Pretendard';
+  cursor: pointer;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+  white-space: nowrap;
+}
+
+.verify-btn:hover:not(:disabled) {
+  background-color: #0a3b6b;
+}
+
+.verify-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* 코드 입력칸 살짝 좁게 */
+.code-input {
+  padding-right: 12px;
 }
 
 .input-label {

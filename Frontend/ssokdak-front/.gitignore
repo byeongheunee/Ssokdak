@@ -445,7 +445,6 @@ $RECYCLE.BIN/
 # and uncomment the following lines
 # .pnp.*
 
-<<<<<<< HEAD:Backend/ssokdak/.gitignore
 # Cache of project
 .gradletasknamecache
 
@@ -480,8 +479,5 @@ jacoco.exec
 test-output/
 /.idea/compiler.xml
 /.idea/misc.xml
-=======
-# End of https://www.toptal.com/developers/gitignore/api/vuejs,vue,webstorm,jetbrains,visualstudiocode,macos,windows,node,dotenv,yarn
->>>>>>> front_main:Frontend/ssokdak-front/.gitignore
 /.idea/vcs.xml
 /.idea/

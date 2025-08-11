@@ -32,8 +32,7 @@
           <!-- 로그인 상태 네비게이션 -->
           <template v-else>
             <a href="#" class="nav-link" @click.prevent="navigateToPage('main')">메인페이지</a>
-            <a href="#" class="nav-link" @click.prevent="navigateToPage('dashboard')">대시보드</a>
-            <a href="#" class="nav-link" @click.prevent="navigateToPage('childInfo')">아기 정보</a>
+            <a href="#" class="nav-link" @click.prevent="navigateToPage('childInfo')">자녀 정보</a>
           </template>
         </nav>
       </div>
@@ -53,7 +52,7 @@
         <!-- 로그인 상태 사용자 정보 -->
         <template v-else>
           <div class="logout-text">
-            <span class="logout-label">로그아웃</span>
+            <span class="logout-label" @click="handleLogout" style="cursor: pointer;">로그아웃</span>
             <div class="user-info" @click="navigateToSettings">
               <span class="user-name">{{ userName }}님</span>
               <div class="user-icon">
@@ -71,6 +70,8 @@
 </template>
 
 <script>
+import { logout } from '../api/user.js';
+
 export default {
   name: "Header",
   props: {
@@ -98,6 +99,30 @@ export default {
     },
     navigateToSettings() {
       this.$emit('navigateToPage', 'settings')
+    },
+    async handleLogout() {
+      try {
+        // 로그아웃 API 호출
+        await logout();
+        
+        // 로컬 스토리지에서 토큰 제거
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        
+        // 부모 컴포넌트에 로그아웃 이벤트 발생
+        this.$emit('logout');
+        
+        console.log('로그아웃이 성공적으로 처리되었습니다.');
+      } catch (error) {
+        console.error('로그아웃 처리 중 오류가 발생했습니다:', error);
+        
+        // API 호출이 실패해도 로컬 토큰은 제거
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        
+        // 부모 컴포넌트에 로그아웃 이벤트 발생
+        this.$emit('logout');
+      }
     }
   },
   computed: {
