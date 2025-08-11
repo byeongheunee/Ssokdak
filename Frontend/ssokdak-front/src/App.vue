@@ -150,11 +150,8 @@ const handleLogout = async () => {
       @navigate="handleNavigation"
       @login="handleLogin"
       @signup="handleSignup"
-<<<<<<< HEAD
       @logout="handleLogout"
-=======
       @updateLoginState="isLoggedIn = $event"
->>>>>>> 4cd75fe09404fd94c83f5af3b8094788fa42a4f6
     />
   </div>
 </template>
