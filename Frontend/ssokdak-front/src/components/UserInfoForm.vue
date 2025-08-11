@@ -26,26 +26,6 @@
       <div v-if="nameError" class="error-message">*한글만 입력 가능합니다</div>
     </div>
 
-    <!-- 생년월일 -->
-    <div class="input-group">
-      <label class="input-label">생년월일</label>
-      <input 
-        type="text"
-        v-model="userInfo.birth"
-        class="info-input" 
-      />
-    </div>
-
-    <!-- 휴대폰 -->
-    <div class="input-group">
-      <label class="input-label">휴대폰번호</label>
-      <input 
-        type="text"
-        v-model="userInfo.phone"
-        class="info-input" 
-      />
-    </div>
-
     <!-- 프로모션 동의 -->
     <div class="input-group">
       <label class="input-label">프로모션 정보수신 동의</label>
@@ -82,15 +62,15 @@
 </template>
 
 <script>
+import axios from "axios"
+
 export default {
   name: 'UserInfoForm',
   data() {
     return {
       userInfo: {
-        name: '홍길동',
-        birth: '1999.01.01',
-        phone: '010-0000-0000',
-        email: 'hong@naver.com',
+        name: '',
+        email: '',
         promo: {
           phone: false,
           email: false
@@ -107,7 +87,23 @@ export default {
                !this.nameError
     }
   },
+  mounted() {
+    this.fetchUserInfo()
+  },
   methods: {
+    async fetchUserInfo() {
+      try {
+        const res = await axios.get("/api/users/me")
+        const data = res.data
+
+        this.userInfo = {
+          name: data.nickname,
+          email: data.email,
+        }
+      } catch (err) {
+        console.error("사용자 정보 불러오기 실패:", err)
+      }
+    },
     validateName() {
         // 한글만 허용하는 정규식
         const koreanRegex = /^[가-힣\s]*$/
@@ -117,13 +113,15 @@ export default {
             this.nameError = false
         }
     },
-    handleSubmit() {
+    async handleSubmit() {
       if (this.canSubmit) {
-        console.log('개인정보 데이터:', this.userInfo)
-        // 여기에 실제 개인정보 수정 API 호출 로직 추가
-        alert('개인정보 수정이 완료되었습니다!')
-        // 설정으로 이동
-        
+        try {
+          console.log('개인정보 데이터:', this.userInfo)
+          await axios.put("/api/users/me", this.userInfo)    // 업데이트 API 호출
+          alert('개인정보 수정이 완료되었습니다!')
+        } catch (err) {
+          console.error("개인정보 수정 실패:", err)
+        }
       }
     }
   }
@@ -161,10 +159,10 @@ export default {
 
 .info-input {
   width: 100%;
-  height: 48px;
+  height: 3rem; /* 48px */
   padding: 0 1.5rem;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 0.5rem; /* 8px */
   font-size: 1rem;
   font-family: 'Pretendard';
   background-color: white;
@@ -182,8 +180,8 @@ export default {
 .switch {
   position: relative;
   display: inline-block;
-  width: 50px;
-  height: 28px;
+  width: 3.125rem; /* 50px */
+  height: 1.75rem; /* 28px */
 }
 
 .switch input {
@@ -197,7 +195,7 @@ export default {
   position: absolute;
   cursor: pointer;
   background-color: #ccc;
-  border-radius: 34px;
+  border-radius: 2.125rem; /* 34px */
   top: 0;
   left: 0;
   right: 0;
@@ -209,10 +207,10 @@ export default {
 .slider::before {
   position: absolute;
   content: "";
-  height: 22px;
-  width: 22px;
-  left: 3px;
-  bottom: 3px;
+  height: 1.375rem; /* 22px */
+  width: 1.375rem; /* 22px */
+  left: 0.1875rem; /* 3px */
+  bottom: 0.1875rem; /* 3px */
   background-color: white;
   border-radius: 50%;
   transition: 0.4s;
@@ -225,7 +223,7 @@ input:checked + .slider {
 
 /* 체크됐을 때 동그라미 이동 */
 input:checked + .slider::before {
-  transform: translateX(22px);
+  transform: translateX(1.375rem); /* 22px */
 }
 
 .promo-consent-options {
@@ -247,7 +245,7 @@ input:checked + .slider::before {
 
 /* Error Message */
 .error-message {
-  font-size: 14px;
+  font-size: 0.875rem; /* 14px */
   font-weight: 300;
   color: #FF7272;
   font-family: 'Pretendard';
@@ -262,10 +260,10 @@ input:checked + .slider::before {
 }
 
 .input-submit-btn {
-  width: 200px;
-  height: 50px;
+  width: 12.5rem; /* 200px */
+  height: 3.125rem; /* 50px */
   border: none;
-  border-radius: 25px;
+  border-radius: 1.5625rem; /* 25px */
   background-color: #07294e;
   color: white;
   font-size: 1.1rem;
@@ -282,5 +280,73 @@ input:checked + .slider::before {
 .input-submit-btn:disabled {
   background-color: #ccc;
   cursor: not-allowed;
+}
+
+/* 반응형 디자인 */
+@media (max-width: 768px) {
+    .user-info-form {
+        gap: 1.25rem;
+    }
+    
+    .input-group {
+        gap: 0.875rem;
+    }
+    
+    .info-input {
+        height: 2.75rem; /* 44px */
+        padding: 0 1.25rem;
+    }
+    
+    .promo-consent-options {
+        gap: 1.5rem;
+    }
+    
+    .input-submit-btn {
+        width: 11rem; /* 176px */
+        height: 2.875rem; /* 46px */
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .user-info-form {
+        gap: 1rem;
+    }
+    
+    .input-group {
+        gap: 0.75rem;
+    }
+    
+    .info-input {
+        height: 2.5rem; /* 40px */
+        padding: 0 1rem;
+        font-size: 0.9rem;
+    }
+    
+    .promo-consent-options {
+        gap: 1rem;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .input-submit-btn {
+        width: 100%;
+        height: 2.75rem; /* 44px */
+        font-size: 0.95rem;
+    }
+    
+    .switch {
+        width: 2.75rem; /* 44px */
+        height: 1.5rem; /* 24px */
+    }
+    
+    .slider::before {
+        height: 1.125rem; /* 18px */
+        width: 1.125rem; /* 18px */
+    }
+    
+    input:checked + .slider::before {
+        transform: translateX(1.125rem); /* 18px */
+    }
 }
 </style>
