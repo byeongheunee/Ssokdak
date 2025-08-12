@@ -21,16 +21,16 @@
 export default {
     name: 'ToggleItem',
     props: {
-        title: String
-    },
-    data() {
-        return {
-            isOpen: false
+        title: String,
+        isOpen: {
+            type: Boolean,
+            default: false
         }
     },
+    emits: ['toggle'],
     methods: {
         toggle() {
-            this.isOpen =!this.isOpen
+            this.$emit('toggle', this.title)
         }
     }
 }
