@@ -17,7 +17,7 @@ const pageKey = ref(0) // 페이지 강제 리렌더링을 위한 키
 const checkLoginStatus = () => {
   const accessToken = localStorage.getItem('accessToken')
   isLoggedIn.value = !!accessToken
-  console.log('초기 로그인 상태 확인:', isLoggedIn.value)
+
 }
 
 // 컴포넌트 마운트 시 로그인 상태 확인
@@ -38,18 +38,18 @@ const showSignupStep2 = () => {
 }
 
 const showMainPage = (pageIndex = 0) => {
-  console.log('showMainPage 호출됨, 현재 페이지:', currentPage.value)
+
   // 강제로 다른 페이지로 갔다가 메인페이지로 이동 (렌더링 강제)
   if (currentPage.value === 'main') {
     currentPage.value = 'temp'
     setTimeout(() => {
       currentPage.value = 'main'
-      console.log('강제 렌더링 후 메인페이지로 이동완료')
+
     }, 1)
   } else {
     currentPage.value = 'main'
   }
-  console.log('페이지 변경 후:', currentPage.value)
+
   // 메인페이지로 돌아갈 때 특정 섹션으로 스크롤하는 로직 추가 가능
 }
 
@@ -69,7 +69,7 @@ const showSettingsPage = () => {
 
 // 페이지 네비게이션 이벤트 처리
 const handlePageNavigation = (pageName, payload) => {
-  console.log('네비게이션 요청:', pageName, payload)
+
   if (pageName === 'main') {
     showMainPage()
   } else if (pageName === 'dashboard') {
@@ -85,25 +85,24 @@ const handlePageNavigation = (pageName, payload) => {
 
 // 비로그인 상태 네비게이션 처리
 const handleNavigation = (pageIndex) => {
-  console.log('비로그인 네비게이션 요청:', pageIndex)
+
   // 필요에 따라 비로그인 상태에서의 네비게이션 처리
 }
 
 // 로그인 처리
 const handleLogin = () => {
-  console.log('로그인 요청')
+
   showLoginPage()
 }
 
 // 회원가입 처리
 const handleSignup = () => {
-  console.log('회원가입 요청')
+
   showSignupPage()
 }
 
 // 로그인 성공 처리
 const handleLoginSuccess = () => {
-  console.log('로그인 성공')
   isLoggedIn.value = true
   // showMainPage()
   showChildInfoPage()
@@ -111,7 +110,6 @@ const handleLoginSuccess = () => {
 
 // 로그아웃 처리
 const handleLogout = async () => {
-  console.log('로그아웃')
   localStorage.removeItem('accessToken')
   localStorage.removeItem('refreshToken')
   localStorage.removeItem('userInfo')
