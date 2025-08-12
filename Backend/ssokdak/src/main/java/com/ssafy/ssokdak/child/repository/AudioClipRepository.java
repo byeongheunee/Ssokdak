@@ -21,4 +21,9 @@ public interface AudioClipRepository extends JpaRepository<AudioClip, Long> {
 
     /** DeviceService upsert용: (serial + audioPath) 고유 조회 */
     Optional<AudioClip> findBySerialAndAudioPath(String serial, String audioPath);
+
+    @Query("SELECT a FROM AudioClip a " +
+            "WHERE a.childId = :childId " +
+            "AND a.audioPath LIKE %:dateStr%")
+    List<AudioClip> findByChildIdAndDateInPath(Long childId, String dateStr);
 }

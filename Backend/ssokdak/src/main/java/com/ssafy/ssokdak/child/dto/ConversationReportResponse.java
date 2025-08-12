@@ -26,6 +26,7 @@ public class ConversationReportResponse {
     @Builder
     public static class AudioClipResponse {
         private String detectedWord;
+        private String emotion;
         private String audioUrl;
         private Float startTime;
         private Float endTime;

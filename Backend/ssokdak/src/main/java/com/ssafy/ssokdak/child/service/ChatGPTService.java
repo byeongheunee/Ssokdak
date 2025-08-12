@@ -4,7 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.Duration;
@@ -17,54 +17,59 @@ public class ChatGPTService {
     @Value("${gms.api.key}")
     private String gmsApiKey;
 
-    @Value("${gms.api.url}")
+    @Value("${gms.api.url:https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions}")
     private String gmsApiUrl;
 
-    @Value("${gms.model:gpt-4.1}")
+    @Value("${gms.model:gpt-4o}")
     private String model;
 
-    private final RestTemplate rest;
+    private final RestTemplate restTemplate;
 
     public ChatGPTService(RestTemplateBuilder builder) {
-        this.rest = builder.connectTimeout(Duration.ofSeconds(10)).readTimeout(Duration.ofSeconds(60))
+        this.restTemplate = builder
+                .connectTimeout(Duration.ofSeconds(10))
+                .readTimeout(Duration.ofSeconds(60))
                 .build();
     }
 
-    /**
-     * 하루 대화 전문만 입력으로 받아, 한국어 일일 보고서를 생성합니다.
-     * 출력은 자연문(텍스트)으로 받습니다.
-     */
     public String generateDailyReportFromTranscript(String fullTranscript) {
-        // --- 한국어 프롬프트 ---
+        // --- developer 역할 프롬프트 ---
         final String developerPrompt = """
             당신은 아동의 하루 대화를 기반으로 보호자에게 제공할 일일 보고서를 작성하는 도우미입니다.
-            반드시 한국어로, 따뜻하고 실용적인 톤으로 작성하세요.
-            과도한 의학적 진단이나 낙인 표현은 피하고, 구체적이고 실행 가능한 조언을 제공합니다.
-            보고서는 다음 4개 섹션을 포함하는 자연문 텍스트로 작성하세요:
-            1) 오늘의 하이라이트
-            2) 대화 패턴 분석
-            3) 추천 육아 방향(2~4개, 짧고 실행 가능하게)
+            반드시 아래 JSON 구조를 정확히 따르세요.
+            JSON 이외의 설명, 말머리, 마크다운은 출력하지 마세요.
+
+            {
+              "highlight": "오늘의 하이라이트를 2~4문장으로 작성",
+              "pattern": "대화 패턴 분석을 2~4문장으로 작성",
+              "recommendations": ["추천 육아 방향1", "추천 육아 방향2", "추천 육아 방향3"]
+            }
+
+            모든 값은 한국어로 작성하며, 의료적 진단/낙인 표현은 피하고 따뜻하고 실용적인 톤을 유지하세요.
             """;
 
         final String userPrompt = """
-            아래는 아이의 하루 전체 대화입니다. 내용을 분석하여 위 형식을 따라 일일 보고서를 작성해 주세요.
+            아래는 아이의 하루 전체 대화입니다.
+            위 JSON 형식에 맞춰 작성해 주세요.
 
             [하루 대화 전문]
             %s
             """.formatted(fullTranscript == null ? "" : fullTranscript);
 
-        // 요청 본문 구성
+        // messages 구조
         List<Map<String, String>> messages = List.of(
                 Map.of("role", "developer", "content", developerPrompt),
                 Map.of("role", "user", "content", userPrompt)
         );
+
+        // 요청 body
         Map<String, Object> body = Map.of(
                 "model", model,
                 "messages", messages,
                 "temperature", 0.7
         );
 
-        // 헤더
+        // 요청 헤더
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(gmsApiKey);
@@ -72,20 +77,33 @@ public class ChatGPTService {
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
 
         try {
-            ResponseEntity<Map> resp = rest.exchange(gmsApiUrl, HttpMethod.POST, entity, Map.class);
+            ResponseEntity<Map> resp = restTemplate.exchange(
+                    gmsApiUrl,
+                    HttpMethod.POST,
+                    entity,
+                    Map.class
+            );
+
             Map<?, ?> respBody = resp.getBody();
-            if (respBody == null) throw new IllegalStateException("GMS/OpenAI 응답이 비었습니다.");
+            if (respBody == null) {
+                throw new IllegalStateException("GMS/OpenAI 응답이 비었습니다.");
+            }
 
             List<?> choices = (List<?>) respBody.get("choices");
             if (choices == null || choices.isEmpty()) {
                 throw new IllegalStateException("choices 비어있음");
             }
-            Map<?, ?> first = (Map<?, ?>) choices.getFirst();
-            Map<?, ?> message = (Map<?, ?>) first.get("message");
+
+            Map<?, ?> firstChoice = (Map<?, ?>) choices.get(0);
+            Map<?, ?> message = (Map<?, ?>) firstChoice.get("message");
             Object content = message.get("content");
+
             return content == null ? "" : content.toString().trim();
-        } catch (RestClientException e) {
-            throw new RuntimeException("GPT 일일 보고서 생성 요청 실패", e);
+
+        } catch (HttpStatusCodeException e) {
+            System.err.println("GPT API 응답 코드: " + e.getStatusCode());
+            System.err.println("GPT API 응답 바디: " + e.getResponseBodyAsString());
+            throw new RuntimeException("GPT 요청 실패", e);
         }
     }
 }
