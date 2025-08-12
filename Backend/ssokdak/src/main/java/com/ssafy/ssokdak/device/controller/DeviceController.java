@@ -16,6 +16,9 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +33,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class DeviceController {
 
     private final DeviceService deviceService;
+
 
     // ----------------------------------------------------------------------
     // 1) 기기 설명 정보 조회
@@ -73,46 +77,30 @@ public class DeviceController {
     // ----------------------------------------------------------------------
     // 2) 위험 구간 오디오 업로드 (파일명-세그먼트 매칭)
     // ----------------------------------------------------------------------
-    @Operation(
-            summary = "위험 구간 오디오 업로드(파일명-세그먼트 매칭)",
-            description = """
-                - audio: 파일명 형식 `yyyyMMdd_HHmmss_HHmmss.wav`(범위형) 또는 `yyyyMMdd_HHmmss.wav`(단일형)
-                - segments: critical_segments JSON(배열)
-                서버는 파일명 날짜 기준 경로(`audio/yyyyMMdd/파일명`)로 저장하고,
-                범위형인 경우 파일명 구간에 포함되는 segment만 AudioClip으로 저장합니다.
-                """,
-            requestBody = @RequestBody(
-                    required = true,
-                    content = @Content(mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
-                            schema = @Schema(type = "object")
-                    )
-            ),
-            responses = {
-                    @ApiResponse(
-                            responseCode = "200",
-                            description = "저장 결과",
-                            content = @Content(
-                                    schema = @Schema(implementation = RecordUploadResponse.class),
-                                    examples = @ExampleObject(value = """
-                                    { "audioClipId": null, "serial": null, "filePath": "s3://bucket/audio/20250811/20250811_102530_102900.wav", "count": 2 }
-                                    """)
-                            )
-                    ),
-                    @ApiResponse(responseCode = "400", description = "잘못된 파일명/JSON", content = @Content)
-            }
+    @Operation(summary = "오디오 업로드(파일만 저장)")
+    @PostMapping(
+            value = "/records",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
     )
-    @PostMapping(value = "/records", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<RecordUploadResponse> uploadRecord(
-            @Parameter(name = "serial", in = ParameterIn.QUERY, required = true, description = "기기 시리얼", example = "ABC123456")
+    public RecordUploadResponse uploadAudioOnly(
+            @Parameter(description = "기기 시리얼", required = true)
             @RequestParam String serial,
-            @Parameter(description = "오디오 파일(.wav)", required = true)
-            @RequestPart("audio") MultipartFile audio,
-            @Parameter(description = "critical_segments JSON 파일", required = true)
-            @RequestPart("segments") MultipartFile segments
+
+            @Parameter(
+                    name = "audio",
+                    description = "업로드할 WAV 파일",
+                    required = true,
+                    schema = @Schema(type = "string", format = "binary")
+            )
+            @RequestPart("audio") MultipartFile audio
     ) {
-        RecordUploadResponse res = deviceService.uploadAudioWithCriticalJson(audio, segments, null);
-        return ResponseEntity.ok(res);
+        String path = deviceService.uploadAudio(serial, audio);
+        return new RecordUploadResponse(null, serial, path, 0);
     }
+
+
+
 
     // ----------------------------------------------------------------------
     // 3) 대화/감정 JSON 업로드
@@ -165,13 +153,14 @@ public class DeviceController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public ResponseEntity<?> uploadConversation(
-            @Parameter(name = "serial", in = ParameterIn.QUERY, required = true,
-                    description = "기기 시리얼", example = "ABC123456")
+    public ResponseEntity<ConversationUploadResponse> uploadConversation(
             @RequestParam String serial,
             @Valid @RequestBody ConversationJsonRequest request,
             BindingResult br
     ) {
+        if (br.hasErrors()) {
+            return ResponseEntity.badRequest().build();
+        }
         Long childId = deviceService.resolveChildIdBySerial(serial);
         ConversationUploadResponse res = deviceService.handleConversationJson(serial, childId, request);
         return ResponseEntity.ok(res);
@@ -202,4 +191,5 @@ public class DeviceController {
         deviceService.updateVoiceTypeBySerial(serial, req.getVoiceType());
         return ResponseEntity.noContent().build();
     }
+
 }

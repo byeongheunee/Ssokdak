@@ -1,6 +1,7 @@
 package com.ssafy.ssokdak.device.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Pattern;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -26,8 +27,10 @@ public class Device {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    @Pattern(regexp="^[AD]$")
     @Column(name = "voice_type", length = 1, nullable = false)
     private String voiceType; // "A" | "D"
+
 
     public enum Status { ACTIVE, INACTIVE }
 }

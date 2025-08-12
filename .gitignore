@@ -17,3 +17,5 @@ Backend/bin/
 .DS_Store
 Thumbs.db
 .ipynb_checkpoints
+.gradle/
+build/

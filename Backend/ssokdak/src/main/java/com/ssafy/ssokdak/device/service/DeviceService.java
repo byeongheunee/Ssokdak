@@ -1,455 +1,331 @@
 package com.ssafy.ssokdak.device.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.ssokdak.child.entity.AudioClip;
 import com.ssafy.ssokdak.child.entity.Child;
 import com.ssafy.ssokdak.child.entity.Conversation;
-import com.ssafy.ssokdak.child.entity.DetectWord;
 import com.ssafy.ssokdak.child.repository.AudioClipRepository;
 import com.ssafy.ssokdak.child.repository.ChildRepository;
 import com.ssafy.ssokdak.child.repository.ConversationRepository;
-import com.ssafy.ssokdak.child.repository.DetectWordRepository;
+import com.ssafy.ssokdak.child.service.ChatGPTService;
 import com.ssafy.ssokdak.device.dto.ConversationJsonRequest;
 import com.ssafy.ssokdak.device.dto.ConversationUploadResponse;
-import com.ssafy.ssokdak.device.dto.RecordUploadResponse;
 import com.ssafy.ssokdak.device.entity.Device;
 import com.ssafy.ssokdak.device.repository.DeviceRepository;
 import com.ssafy.ssokdak.global.storage.StoragePort;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.RequiredArgsConstructor;
+import lombok.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DeviceService {
 
     private final StoragePort storage;
-    private final DeviceRepository deviceRepository;
     private final ChildRepository childRepo;
-    private final DetectWordRepository detectWordRepo;
-
     private final ConversationRepository conversationRepo;
     private final AudioClipRepository audioClipRepo;
+    private final DeviceRepository deviceRepo;
+    private final ChatGPTService chatGPTService;
 
-    private static final ObjectMapper OM = new ObjectMapper();
-
-    // ─────────────────────────────────────────────────────────────
-    // 1) 기기 설명: DescriptionPayload (DB DetectWord만 사용)
-    // ─────────────────────────────────────────────────────────────
-    @Getter
-    @AllArgsConstructor
-    public static class DescriptionPayload {
-        private final String informations;      // 한 줄/멀티라인 텍스트
-        private final List<String> wakewords;   // ["쏙닥아","속닥"]
-        private final List<String> targetWords; // DetectWord(아동별, DB)
-        private final String voiceType; // 목소리 타입(A/D)
-    }
-
+    // ---------------- 1) 기기 설명 조회 ----------------
+    @Transactional(readOnly = true)
     public DescriptionPayload getDescriptionPayload(String serial) {
-        Child child = childRepo.findByDeviceSerialNumber(serial)
-                .orElseThrow(() -> new IllegalArgumentException("등록되지 않은 기기 시리얼: " + serial));
+        if (isBlank(serial)) throw new IllegalArgumentException("serial 값을 입력하세요.");
 
-        String infoText = buildInformationFromChild(child);
-        List<String> wake = splitCsvNullable(child.getWakeWord());
+        var child = childRepo.findByDeviceSerialNumber(serial)
+                .orElseThrow(() -> new IllegalArgumentException("미등록 시리얼입니다: " + serial));
 
-        // targetWords는 오직 DB DetectWord(아동별)만
-        List<String> targetWords = detectWordRepo.findByChild(child).stream()
-                .map(DetectWord::getWord)
-                .filter(w -> w != null && !w.isBlank())
-                .map(String::trim)
-                .distinct()
-                .toList();
+        String info = String.format("이름: %s, 나이: %s, 성별: %s",
+                nvl(child.getChildName(), "-"),
+                nvlAge(child.getBirth()),
+                nvl(child.getGender(), "-"));
 
-        String voiceType = deviceRepository.findBySerial(serial)
-                .map(Device::getVoiceType)
-                .filter(v -> v != null && !v.isBlank())
-                .orElse("A");
-
-        return new DescriptionPayload(infoText, wake, targetWords, voiceType);
-    }
-
-    // ─────────────────────────────────────────────────────────────
-    // 2) 대화/감정 JSON 수신 → Conversation 저장 + 독립 AudioClip 저장
-    // ─────────────────────────────────────────────────────────────
-    @Transactional
-    public ConversationUploadResponse handleConversationJson(String serial, Long childId, ConversationJsonRequest req) {
-        LocalDateTime started = inferStartedAt(req);
-        LocalDateTime ended   = inferEndedAt(req);
-        String transcript     = buildTranscript(req.getChatLogs());
-
-        // 2-1) Conversation 저장
-        Conversation c = new Conversation();
-        c.setChildId(childId);
-        c.setConversationText(transcript);
-        c.setReportText(buildReportText(req.getEmotion()));
-
-        Map<String, Double> scores = (req.getEmotion() == null) ? Collections.emptyMap() : req.getEmotion().getScores();
-        c.setJoyScore(     toF(scores.getOrDefault("행복", 0.0)));
-        c.setSadnessScore( toF(scores.getOrDefault("슬픔", 0.0)));
-        c.setAngerScore(   toF(scores.getOrDefault("분노", 0.0)));
-        c.setFearScore(    toF(scores.getOrDefault("공포", 0.0)));
-        c.setSurpriseScore(toF(scores.getOrDefault("놀람", 0.0)));
-        c.setNeutralScore( toF(scores.getOrDefault("중립", 0.0)));
-
-        LocalDate date = parseYyyyMmDd(req.getEmotion() == null ? null : req.getEmotion().getDate());
-        c.setDate(date);
-
-        if (started != null && ended != null && !ended.isBefore(started)) {
-            long sec = java.time.Duration.between(started, ended).getSeconds();
-            c.setDurationSeconds(sec);
-        } else {
-            c.setDurationSeconds(null);
-        }
-
-        c = conversationRepo.save(c);
-
-        // 2-2) AudioClip 저장 (Conversation과 연결 없음, segmentText 저장)
-        if (req.getCriticalSegments() != null) {
-            for (ConversationJsonRequest.CriticalSegment seg : req.getCriticalSegments()) {
-                AudioClip clip = new AudioClip();
-
-                // 우선순위: target_keywords → danger_keywords → top_emotion
-                clip.setDetectedWord(pickDetectedFromReqSeg(seg));
-
-                // 세그먼트 본문 텍스트
-                clip.setSegmentText(seg.getText() == null ? "" : seg.getText());
-
-                // 파일명에서 날짜(yyyyMMdd) 뽑아 경로 구성: audio/<yyyyMMdd>/<파일명>
-                clip.setAudioPath(buildAudioPathFromFilename(seg.getFile()));
-
-                audioClipRepo.save(clip);
+        List<String> wakewords = new ArrayList<>();
+        if (!isBlank(child.getWakeWord())) {
+            for (String w : child.getWakeWord().split("[,\\s]+")) {
+                if (!isBlank(w)) wakewords.add(w.trim());
             }
         }
+
+        // TODO: 필요 시 실제 타깃 워드로 교체
+        List<String> targetWords = new ArrayList<>();
+
+        String voiceType = deviceRepo.findBySerial(serial)
+                .map(Device::getVoiceType)
+                .filter(v -> "A".equals(v) || "D".equals(v))
+                .orElse("A");
+
+        return new DescriptionPayload(info, wakewords, targetWords, voiceType);
+    }
+
+    // ---------------- 2) 오디오 업로드 (파일만 저장) ----------------
+    @Transactional
+    public String uploadAudio(String serial, MultipartFile audioFile) {
+        if (isBlank(serial)) throw new IllegalArgumentException("serial 값을 입력하세요.");
+        if (audioFile == null || audioFile.isEmpty()) throw new IllegalArgumentException("오디오 파일이 비어 있습니다.");
+        String original = audioFile.getOriginalFilename();
+        if (original == null || !original.toLowerCase(Locale.ROOT).endsWith(".wav")) {
+            throw new IllegalArgumentException("지원하지 않는 파일 형식입니다. (.wav)");
+        }
+        String key = storage.pathForRecord(serial, original); // yyyyMMdd 폴더
+        return storage.save(key, audioFile);                  // 절대경로 문자열 반환
+    }
+
+    // ---------------- 3) 대화/감정 JSON 업로드 ----------------
+    @Transactional
+    public ConversationUploadResponse handleConversationJson(String serial, Long ignored, ConversationJsonRequest req) {
+        if (isBlank(serial)) throw new IllegalArgumentException("serial 값을 입력하세요.");
+        if (req == null) throw new IllegalArgumentException("요청 본문이 비어 있습니다.");
+
+        Long childId = resolveChildIdBySerial(serial);
+
+        // chat_logs 집계
+        ChatAgg agg = aggregateChatLogs(req.getChatLogs());
+
+        Conversation c = new Conversation();
+        c.setChildId(childId);
+        c.setConversationText(agg.transcript == null ? "" : agg.transcript);
+
+        long totalSec = 0L;
+        for (Session s : agg.sessions) {
+            if (s.start != null && s.end != null && !s.end.isBefore(s.start)) {
+                totalSec += Duration.between(s.start, s.end).getSeconds();
+            }
+        }
+        c.setDurationSeconds(Math.max(totalSec, 0L));
+
+        Map<String, Double> scores =
+                (req.getEmotion() == null || req.getEmotion().getScores() == null)
+                        ? Collections.emptyMap()
+                        : req.getEmotion().getScores();
+
+        c.setJoyScore(     toF(scores.get("행복")));
+        c.setFearScore(    toF(scores.get("공포")));
+        c.setSadnessScore( toF(scores.get("슬픔")));
+        c.setAngerScore(   toF(scores.get("분노")));
+        c.setSurpriseScore(toF(scores.get("놀람")));
+        c.setNeutralScore( toF(scores.get("중립")));
+
+        // 날짜 결정: emotion.date(yyyyMMdd) > 첫 세션 날짜 > 오늘
+        LocalDate date = null;
+        if (req.getEmotion() != null && req.getEmotion().getDate() != null) {
+            date = parseYyyyMmDd(req.getEmotion().getDate());
+        }
+        if (date == null && !agg.sessions.isEmpty() && agg.sessions.getFirst().start != null) {
+            date = agg.sessions.getFirst().start.toLocalDate();
+        }
+        if (date == null) date = LocalDate.now();
+        c.setDate(date);
+
+        // 대화 선저장
+        c.setReportText("(자동 리포트 생성 중)");
+        c = conversationRepo.saveAndFlush(c);
+
+        // 리포트 생성 시도 (실패해도 대화는 유지)
+        if (!isBlank(agg.transcript)) {
+            try {
+                String report = chatGPTService.generateDailyReportFromTranscript(agg.transcript);
+                if (!isBlank(report)) {
+                    c.setReportText(report);
+                    conversationRepo.save(c);
+                }
+            } catch (Exception e) {
+                log.warn("GPT 리포트 생성 실패: {}", e.toString());
+            }
+        }
+
+        // 위험 세그먼트 저장 (key 저장)
+        saveClipsFromJson(serial, req);
 
         return new ConversationUploadResponse(c.getConversationId(), serial);
     }
 
-    private static String pickDetectedFromReqSeg(ConversationJsonRequest.CriticalSegment seg) {
-        if (seg.getTargetKeywords() != null && !seg.getTargetKeywords().isEmpty()) {
-            return String.join(",", seg.getTargetKeywords());
-        }
-        if (seg.getDangerKeywords() != null && !seg.getDangerKeywords().isEmpty()) {
-            return String.join(",", seg.getDangerKeywords());
-        }
-        return seg.getTopEmotion() == null ? "" : seg.getTopEmotion();
-    }
-
-    // ─────────────────────────────────────────────────────────────
-    // 3) 위험 오디오 업로드 (파일명 구간 + critical JSON 매칭)
-    //    저장 경로는 항상 파일명 날짜 기준: audio/<yyyyMMdd>/<원본파일명>
-    // ─────────────────────────────────────────────────────────────
+    // ---------------- 4) voice_type 업데이트 ----------------
     @Transactional
-    public RecordUploadResponse uploadAudioWithCriticalJson(
-            MultipartFile audioFile,
-            MultipartFile criticalJsonFile,
-            Long conversationId // 현재는 사용 안 함(호환용)
-    ) {
-        if (audioFile == null || audioFile.isEmpty()) {
-            throw new IllegalArgumentException("audioFile이 비었습니다.");
+    public void updateVoiceTypeBySerial(String serial, String voiceType) {
+        if (isBlank(serial)) throw new IllegalArgumentException("serial 값을 입력하세요.");
+        if (isBlank(voiceType) || !(voiceType.equals("A") || voiceType.equals("D"))) {
+            throw new IllegalArgumentException("voiceType 값이 올바르지 않습니다. (A|D)");
         }
-        if (criticalJsonFile == null || criticalJsonFile.isEmpty()) {
-            throw new IllegalArgumentException("criticalJsonFile이 비었습니다.");
-        }
-
-        String original = Optional.ofNullable(audioFile.getOriginalFilename()).orElse("");
-
-        // 파일명에서 날짜 뽑아 S3 키 구성
-        String audioPath = storage.save(buildKeyFromFilename(original), audioFile);
-
-        // critical JSON 파싱
-        List<CriticalSeg> segments = parseCriticalSegments(readAll(criticalJsonFile));
-
-        // 파일명이 범위형(yyyyMMdd_HHmmss_HHmmss.wav)이면 그 범위에 포함되는 세그먼트만 저장
-        TimeWindow window = parseWindowFromRangeFilename(original);
-        List<CriticalSeg> targets = new ArrayList<>();
-        if (window == null) {
-            targets.addAll(segments);
-        } else {
-            for (CriticalSeg seg : segments) {
-                if (seg.timestamp != null &&
-                        !seg.timestamp.isBefore(window.start) &&
-                        !seg.timestamp.isAfter(window.end)) {
-                    targets.add(seg);
-                }
-            }
-        }
-
-        int saved = 0;
-        for (CriticalSeg seg : targets) {
-            AudioClip clip = new AudioClip();
-            clip.setAudioPath(audioPath);
-            clip.setDetectedWord(pickDetected(seg));
-            clip.setSegmentText(seg.text == null ? "" : seg.text);
-            audioClipRepo.save(clip);
-            saved++;
-        }
-
-        return new RecordUploadResponse(null, null, audioPath, saved);
+        Device device = deviceRepo.findBySerial(serial)
+                .orElseThrow(() -> new IllegalArgumentException("해당 시리얼의 기기를 찾을 수 없습니다: " + serial));
+        device.setVoiceType(voiceType);
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // Utilities
-    // ─────────────────────────────────────────────────────────────
-
-    // 범위형 파일명: yyyyMMdd_HHmmss_HHmmss.wav
-    private static final Pattern FILENAME_RANGE =
-            Pattern.compile("^(\\d{8})_(\\d{6})_(\\d{6})\\.wav$");
-
-    // 단일형 파일명: yyyyMMdd_HHmmss.wav
-    private static final Pattern FILENAME_SINGLE =
-            Pattern.compile("^(\\d{8})_(\\d{6})\\.wav$");
-
-    private static class TimeWindow {
-        final LocalDateTime start;
-        final LocalDateTime end;
-        private TimeWindow(LocalDateTime s, LocalDateTime e) { this.start = s; this.end = e; }
-    }
-
-    private static String buildKeyFromFilename(String filename) {
-        String ymd = extractYmd(filename);
-        return (ymd == null) ? "audio/" + filename : "audio/" + ymd + "/" + filename;
-    }
-
-    private static String buildAudioPathFromFilename(String filename) {
-        if (filename == null || filename.isBlank()) return "";
-        String ymd = extractYmd(filename);
-        return (ymd == null) ? filename : ("audio/" + ymd + "/" + filename);
-    }
-
-    private static String extractYmd(String filename) {
-        if (filename == null) return null;
-        Matcher mA = FILENAME_RANGE.matcher(filename);
-        if (mA.matches()) return mA.group(1);
-        Matcher mB = FILENAME_SINGLE.matcher(filename);
-        if (mB.matches()) return mB.group(1);
-        return null;
-    }
-
-    private static TimeWindow parseWindowFromRangeFilename(String filename) {
-        Matcher m = FILENAME_RANGE.matcher(filename);
-        if (!m.matches()) return null;
-
-        String ymd = m.group(1);
-        String s   = m.group(2);
-        String e   = m.group(3);
-
-        LocalDate date = LocalDate.of(
-                Integer.parseInt(ymd.substring(0, 4)),
-                Integer.parseInt(ymd.substring(4, 6)),
-                Integer.parseInt(ymd.substring(6, 8))
-        );
-
-        LocalDateTime start = LocalDateTime.of(
-                date,
-                java.time.LocalTime.of(
-                        Integer.parseInt(s.substring(0, 2)),
-                        Integer.parseInt(s.substring(2, 4)),
-                        Integer.parseInt(s.substring(4, 6))
-                )
-        );
-        LocalDateTime end = LocalDateTime.of(
-                date,
-                java.time.LocalTime.of(
-                        Integer.parseInt(e.substring(0, 2)),
-                        Integer.parseInt(e.substring(2, 4)),
-                        Integer.parseInt(e.substring(4, 6))
-                )
-        );
-
-        if (end.isBefore(start)) end = end.plusDays(1);
-        return new TimeWindow(start, end);
-    }
-
-    // --- critical_segments JSON 파싱용 내부 모델 ---
-    private static class CriticalSeg {
-        LocalDateTime timestamp;
-        String topEmotion;
-        Double topScore;
-        List<List<Object>> emotionScores;
-        List<List<Object>> matchedEmotions;
-        List<String> dangerKeywords;
-        List<String> targetKeywords;
-        String file;
-        String text;
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<CriticalSeg> parseCriticalSegments(String json) {
-        try {
-            List<CriticalSeg> out = new ArrayList<>();
-            List<?> arr = OM.readValue(json, List.class);
-            for (Object o : arr) {
-                if (!(o instanceof Map)) continue;
-                Map<String, Object> m = (Map<String, Object>) o;
-
-                CriticalSeg seg = new CriticalSeg();
-                seg.timestamp       = safeParseIso(str(m.get("timestamp")));
-                seg.topEmotion      = str(m.get("top_emotion"));
-                seg.topScore        = toD(m.get("top_score"));
-                seg.emotionScores   = (List<List<Object>>) m.get("emotion_scores");
-                seg.matchedEmotions = (List<List<Object>>) m.get("matched_emotions");
-                seg.dangerKeywords  = toStrList(m.get("danger_keywords"));
-                seg.targetKeywords  = toStrList(m.get("target_keywords"));
-                seg.file            = str(m.get("file"));
-                seg.text            = str(m.get("text"));
-
-                out.add(seg);
-            }
-            return out;
-        } catch (Exception e) {
-            throw new RuntimeException("critical_segments JSON 파싱 실패", e);
-        }
-    }
-
-    private static String pickDetected(CriticalSeg seg) {
-        if (seg.targetKeywords != null && !seg.targetKeywords.isEmpty()) {
-            return String.join(",", seg.targetKeywords);
-        }
-        if (seg.dangerKeywords != null && !seg.dangerKeywords.isEmpty()) {
-            return String.join(",", seg.dangerKeywords);
-        }
-        return seg.topEmotion == null ? "" : seg.topEmotion;
-    }
-
-    private static LocalDateTime safeParseIso(String iso) {
-        if (iso == null || iso.isBlank()) return null;
-        try {
-            return OffsetDateTime.parse(iso).toLocalDateTime();
-        } catch (Exception e) {
-            try {
-                return LocalDateTime.parse(iso, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME);
-            } catch (Exception ignore) {
-                return null;
-            }
-        }
-    }
-
-    private static String readAll(MultipartFile mf) {
-        try {
-            return new String(mf.getBytes(), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            throw new RuntimeException("JSON 파일 읽기 실패", e);
-        }
-    }
-
-    private static String str(Object o) { return o == null ? null : o.toString(); }
-    private static Double toD(Object o) { if (o == null) return null; try { return Double.parseDouble(o.toString()); } catch (Exception e) { return null; } }
-
-    private static List<String> toStrList(Object o) {
-        if (!(o instanceof List<?> list)) return Collections.emptyList();
-        List<String> out = new ArrayList<>(list.size());
-        for (Object x : list) {
-            if (x != null) {
-                String s = x.toString().trim();
-                if (!s.isBlank()) out.add(s);
-            }
-        }
-        return out;
-    }
-
-    private static List<String> splitCsvNullable(String csv) {
-        if (csv == null || csv.isBlank()) return List.of();
-        return Arrays.stream(csv.split("[,\\s]+"))
-                .map(String::trim)
-                .filter(s -> !s.isBlank())
-                .distinct()
-                .toList();
-    }
-
-    private static String buildInformationFromChild(Child c) {
-        String name = nvl(c.getChildName(), "이름없음");
-        String gender = switch (nvl(c.getGender(), "").toUpperCase()) {
-            case "M" -> "남";
-            case "F" -> "여";
-            default -> "미상";
-        };
-        Integer age = calcAge(c.getBirth());
-
-        return String.format("이름: %s, 나이: %s, 성별: %s",
-                name, ageStr(age), gender);
-    }
-
-    private static String nvl(String s, String d) { return (s == null || s.isBlank()) ? d : s; }
-
-    private static Integer calcAge(LocalDate birth) {
-        if (birth == null) return null;
-        var today = LocalDate.now();
-        int age = today.getYear() - birth.getYear();
-        if (today.getDayOfYear() < birth.getDayOfYear()) age--;
-        return Math.max(age, 0);
-    }
-    private static String ageStr(Integer age) { return age == null ? "N/A" : age + "세"; }
-
-    private static LocalDateTime inferStartedAt(ConversationJsonRequest req) {
-        if (req.getCriticalSegments() == null || req.getCriticalSegments().isEmpty()) return null;
-        return req.getCriticalSegments().stream()
-                .map(s -> safeParseIso(s.getTimestamp()))
-                .filter(Objects::nonNull)
-                .min(LocalDateTime::compareTo)
-                .orElse(null);
-    }
-
-    private static LocalDateTime inferEndedAt(ConversationJsonRequest req) {
-        if (req.getCriticalSegments() == null || req.getCriticalSegments().isEmpty()) return null;
-        return req.getCriticalSegments().stream()
-                .map(s -> safeParseIso(s.getTimestamp()))
-                .filter(Objects::nonNull)
-                .max(LocalDateTime::compareTo)
-                .orElse(null);
-    }
-
-    private static String buildTranscript(Map<String, List<ConversationJsonRequest.ChatMessage>> logs) {
-        if (logs == null || logs.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder();
-        logs.keySet().stream().sorted().forEach(k -> {
-            List<ConversationJsonRequest.ChatMessage> list = logs.get(k);
-            if (list == null) return;
-            for (var m : list) {
-                sb.append("user".equals(m.getRole()) ? "유저: " : "너: ")
-                        .append(m.getText() == null ? "" : m.getText())
-                        .append("\n");
-            }
-        });
-        return sb.toString().trim();
-    }
-
-    private static String buildReportText(ConversationJsonRequest.EmotionSummary e) {
-        if (e == null) return "";
-        return "대표감정=" + e.getEmotion() + " (score=" + e.getScore() + ")\n" +
-                "scores=" + (e.getScores() == null ? "{}" : e.getScores().toString());
-    }
-
-    private static LocalDate parseYyyyMmDd(String s) {
-        if (s == null || s.length() != 8) return LocalDate.now();
-        int y = Integer.parseInt(s.substring(0, 4));
-        int m = Integer.parseInt(s.substring(4, 6));
-        int d = Integer.parseInt(s.substring(6, 8));
-        return LocalDate.of(y, m, d);
-    }
-
-    private static Float toF(Double d) { return d == null ? 0f : d.floatValue(); }
-
+    // ---------------- 공용 ----------------
+    @Transactional(readOnly = true)
     public Long resolveChildIdBySerial(String serial) {
         return childRepo.findByDeviceSerialNumber(serial)
                 .map(Child::getChildId)
-                .orElseThrow(() -> new IllegalArgumentException("등록되지 않은 기기 시리얼입니다: " + serial));
+                .orElseThrow(() -> new IllegalArgumentException("미등록 시리얼입니다: " + serial));
     }
 
+    // ---------------- 내부 DTO ----------------
+    @Getter @Setter @AllArgsConstructor @NoArgsConstructor
+    public static class DescriptionPayload {
+        private String informations;
+        private List<String> wakewords;
+        private List<String> targetWords;
+        private String voice_type;
+    }
+
+    // ---------------- 내부 헬퍼 ----------------
+    private static boolean isBlank(String s) { return s == null || s.trim().isEmpty(); }
+    private static String nvl(String s, String d) { return s == null ? d : s; }
+    private static String nvlAge(Object birth) { return birth == null ? "-" : "만 6세"; } // TODO 실제 로직
+    private static float toF(Double d) { return d == null ? 0f : d.floatValue(); }
+
+    private static LocalDate parseYyyyMmDd(String s) {
+        if (isBlank(s)) return null;
+        try { return LocalDate.parse(s, DateTimeFormatter.BASIC_ISO_DATE); } // yyyyMMdd
+        catch (DateTimeParseException e) { return null; }
+    }
+
+    @Getter
+    private static class ChatAgg {
+        final String transcript;
+        final List<Session> sessions;
+        ChatAgg(String t, List<Session> ss) { transcript = t; sessions = ss; }
+    }
+
+    private static class Session {
+        final LocalDateTime start, end;
+        List<Map<String, String>> logs;
+        Session(LocalDateTime s, LocalDateTime e) { this.start = s; this.end = e; }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ChatAgg aggregateChatLogs(Object chatLogsRaw) {
+        if (!(chatLogsRaw instanceof Map)) return new ChatAgg("", Collections.emptyList());
+        Map<String, List<Map<String, String>>> chatLogs = (Map<String, List<Map<String, String>>>) chatLogsRaw;
+
+        List<Session> sessions = new ArrayList<>();
+        for (Map.Entry<String, List<Map<String, String>>> e : chatLogs.entrySet()) {
+            Session s = parseSessionKey(e.getKey());
+            if (s == null) continue;
+            s.logs = e.getValue();
+            sessions.add(s);
+        }
+        sessions.sort(Comparator.comparing(a -> a.start));
+
+        StringBuilder sb = new StringBuilder();
+        for (Session s : sessions) {
+            if (!sb.isEmpty()) sb.append("\n");
+            sb.append("=== 세션 ").append(formatSessionHeader(s)).append(" ===\n");
+            if (s.logs != null) {
+                for (Map<String, String> line : s.logs) {
+                    String role = safe(line.get("role"));
+                    String text = safe(line.get("text"));
+                    if (text.isEmpty()) continue;
+                    sb.append((role.isEmpty() ? "발화" : role)).append(": ").append(text).append("\n");
+                }
+            }
+        }
+        return new ChatAgg(sb.toString().trim(), sessions);
+    }
+
+    private static Session parseSessionKey(String key) {
+        // chat_yyyyMMdd_HHmmss_HHmmss
+        if (isBlank(key) || !key.startsWith("chat_")) return null;
+        String[] parts = key.substring(5).split("_");
+        if (parts.length != 3) return null;
+
+        LocalDate d = parseYyyyMmDd(parts[0]);
+        LocalTime t1 = parseHMS(parts[1]);
+        LocalTime t2 = parseHMS(parts[2]);
+        if (d == null || t1 == null || t2 == null) return null;
+
+        return new Session(LocalDateTime.of(d, t1), LocalDateTime.of(d, t2));
+    }
+
+    private static String formatSessionHeader(Session s) {
+        return s.start.toLocalDate() + " " + s.start.toLocalTime() + " ~ " + s.end.toLocalTime();
+    }
+
+    private static LocalTime parseHMS(String s) {
+        if (isBlank(s) || s.length() != 6) return null;
+        try {
+            int hh = Integer.parseInt(s.substring(0, 2));
+            int mm = Integer.parseInt(s.substring(2, 4));
+            int ss = Integer.parseInt(s.substring(4, 6));
+            return LocalTime.of(hh, mm, ss);
+        } catch (RuntimeException e) { return null; }
+    }
+
+    private static String safe(String s) { return s == null ? "" : s.trim(); }
+
+    private static Long coalesceMs(Long ms, Long sec) {
+        if (ms != null) return ms;
+        if (sec != null) return sec * 1000L;
+        return null;
+    }
+
+    // critical_segments 저장 (audio_path에는 key 저장)
     @Transactional
-    public void updateVoiceTypeBySerial(String serial, String voiceType) {
-        Device d = deviceRepository.findBySerial(serial)
-                .orElseThrow(() -> new IllegalArgumentException("device not found: " + serial));
-        d.setVoiceType(voiceType);
+    public void saveClipsFromJson(String serial, ConversationJsonRequest req) {
+        for (var seg : req.getCriticalSegments()) {
+            if (seg == null) continue;
+
+            String fileName = seg.getFile(); // 예: 20250811_102530.wav
+            if (isBlank(fileName)) continue;
+
+            // 파일명 날짜(yyyyMMdd) 규칙으로 key 생성
+            String key = storage.pathForRecord(serial, fileName);
+
+            // 위험어 선택: danger > target > top_emotion > "unknown"
+            String detected = pickDetected(seg);
+
+            AudioClip clip = new AudioClip();
+            clip.setSerial(serial);
+            clip.setAudioPath(key);                 // key만 저장
+            clip.setDetectedWord(detected);
+            clip.setSegmentText(nvl(seg.getText(), ""));
+
+            try { clip.setCreatedAt(java.time.LocalDateTime.now()); } catch (Throwable ignore) {}
+
+            audioClipRepo.save(clip);
+        }
+    }
+
+
+    // detectedWord 선택: 위험어 > 타깃어 > top_emotion > "unknown"
+    private static String pickDetected(ConversationJsonRequest.CriticalSegment seg) {
+        String w = firstKeyword(seg.getDangerKeywords());
+        if (!isBlank(w)) return w;
+        w = firstKeyword(seg.getTargetKeywords());
+        if (!isBlank(w)) return w;
+        String top = safe(seg.getTopEmotion());
+        return top.isEmpty() ? "unknown" : top;
+    }
+
+    @SuppressWarnings({"rawtypes"})
+    private static String firstKeyword(Object keywords) {
+        if (keywords == null) return null;
+
+        if (keywords instanceof List list) {
+            if (list.isEmpty()) return null;
+            Object first = list.get(0);
+            if (first == null) return null;
+
+            if (first instanceof List inner) {
+                if (inner.isEmpty() || inner.get(0) == null) return null;
+                String s = String.valueOf(inner.get(0)).trim();
+                return s.isEmpty() ? null : s;
+            } else {
+                String s = String.valueOf(first).trim();
+                return s.isEmpty() ? null : s;
+            }
+        }
+
+        String s = String.valueOf(keywords).trim();
+        return s.isEmpty() ? null : s;
     }
 }
