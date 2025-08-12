@@ -180,18 +180,40 @@ export default {
 
 .password-input {
   width: 100%;
-  height: 3rem; /* 48px */
+  height: 3.25rem; /* 52px */
   padding: 0 1.5rem;
-  border: 1px solid #e0e0e0;
-  border-radius: 0.5rem; /* 8px */
+  border: 2px solid transparent;
+  border-radius: 1rem; /* 16px */
   font-size: 1rem;
   font-family: 'Pretendard';
-  background-color: white;
-  transition: border-color 0.3s ease;
+  background: linear-gradient(white, white) padding-box,
+              linear-gradient(135deg, #f1f3f4, #e8eaed) border-box;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.password-input:focus {
+  background: linear-gradient(white, white) padding-box,
+              linear-gradient(135deg, #07294e, #0a3a5f) border-box;
+  box-shadow: 0 4px 12px rgba(7, 41, 78, 0.15), 0 2px 4px rgba(7, 41, 78, 0.1);
+  transform: translateY(-1px);
+}
+
+.password-input:hover:not(:focus) {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+  transform: translateY(-0.5px);
 }
 
 .password-input.error {
-  border-color: #FF7272;
+  background: linear-gradient(#fef2f2, #fef2f2) padding-box,
+              linear-gradient(135deg, #ef4444, #dc2626) border-box;
+}
+
+.password-input.error:focus {
+  background: linear-gradient(#fef2f2, #fef2f2) padding-box,
+              linear-gradient(135deg, #ef4444, #dc2626) border-box;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.15), 0 2px 4px rgba(239, 68, 68, 0.1);
 }
 
 /* Error Message */
@@ -214,19 +236,28 @@ export default {
   width: 12.5rem; /* 200px */
   height: 3.125rem; /* 50px */
   border: none;
-  border-radius: 1.5625rem; /* 25px */
+  border-radius: 0.75rem; /* 12px */
   background-color: #07294e;
   color: white;
   font-size: 1.1rem;
   font-weight: 600;
   font-family: 'Pretendard';
   cursor: pointer;
-  transition: background-color 0.3s ease;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(7, 41, 78, 0.2);
+}
+
+.input-submit-btn:hover:not(:disabled) {
+  background-color: #0a3a5f;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(7, 41, 78, 0.3);
 }
 
 .input-submit-btn:disabled {
-    background-color: #ccc;
+    background-color: #d1d5db;
     cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
 }
 
 /* 반응형 디자인 */
