@@ -29,6 +29,7 @@ public class AudioClip {
     private Float startTime;
     private Float endTime;
 
-    @CreationTimestamp
+
     private LocalDateTime createdAt;
+    private String serial;                  // 업로드 기기
 }

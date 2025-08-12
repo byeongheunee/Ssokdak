@@ -1,4 +1,3 @@
-// File: src/main/java/com/ssafy/ssokdak/device/repository/DeviceRepository.java
 package com.ssafy.ssokdak.device.repository;
 
 import com.ssafy.ssokdak.device.entity.Device;
