@@ -63,7 +63,12 @@ export function updateUserInfo(userData) {
 
 // 사용자 탈퇴
 export function deleteUser() {
-  return api.delete('/api/users/me');
+  const token = localStorage.getItem('accessToken')
+  return api.delete('/api/users/me', {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 
 // 비밀번호 변경
@@ -224,4 +229,24 @@ export function changeDeviceVoice(serialNumber, voiceType) {
       'Authorization': `Bearer ${token}`
     }
   })
+}
+
+// 자녀 리포트 API
+// 특정 날의 리포트 조회
+export function getChildReport(childId, date) {
+  assertValidId(childId, 'childId');
+  assertValidId(date, 'date');
+  return api.get(`/api/children/${childId}/date/${date}`)
+}
+
+// 가장 최근 리포트 조회
+export function getLatestChildReport(childId) {
+  assertValidId(childId, 'childId');
+  return api.get(`/api/children/${childId}/date-latest`);
+}
+
+// 리포트 존재 날짜 목록
+export function getChildReportDates(childId) {
+  assertValidId(childId, 'childId');
+  return api.get(`/api/children/${childId}/conversations`);
 }

@@ -31,7 +31,7 @@
               </div>
               <div class="profile-details">
                 <h3>{{ childInfo.name }}</h3>
-                <p>등록 인형: {{ childInfo.toyType }}</p>
+                <p>인형 이름: {{ childInfo.toyType }}</p>
                 <p>감지어: {{ childInfo.category }}</p>
               </div>
             </div>
@@ -168,7 +168,7 @@
 <script>
 import { ref, onMounted } from 'vue';
 import Header from './Header.vue';
-import { getUserInfo } from '../api/user.js';
+import { getUserInfo, getChildDetail, getDetectWords, getChildReport, getLatestChildReport, getChildReportDates } from '../api/user.js';
 
 export default {
   name: 'Dashboard',
@@ -184,13 +184,13 @@ export default {
   emits: ['logout', 'navigate-to-page'],
   data() {
     return {
-      userName: '사용자',
+      userName: '',
       // 아기 정보
       childInfo: {
-        name: '이싸피',
-        profileImage: '/images/Family_1.png',
-        toyType: '포키',
-        category: '엄마 / 아빠'
+        name: '',
+        profileImage: '',
+        toyType: '',
+        category: ''
       },
       
       // 현재 날짜 정보
@@ -198,50 +198,17 @@ export default {
       selectedDate: new Date(), // Date 객체로 변경
       
       // 일일 기록
-      dailyRecords: [
-        {
-          id: 1,
-          time: '12:34',
-          detectedKeyword: '엄마',
-        },
-        {
-          id: 2,
-          time: '13:40',
-          detectedKeyword: '아빠',
-        },
-        {
-          id: 3,
-          time: '16:55',
-          detectedKeyword: '엄마',
-        },
-        {
-          id: 4,
-          time: '18:00',
-          detectedKeyword: '아빠',
-        },
-        {
-          id: 5,
-          time: '21:35',
-          detectedKeyword: '엄마',
-        }
-      ],
+      dailyRecords: [],         //  { id, time, detectedKeyword }
       
-      // 일일 리포트
+      // 일일 리포트   {highlight, pattern, pattern2}
       dailyReport: {
-        highlight: '오늘 하루 동안 매우 안정적이고 긍정적인 감정 상태를 보였습니다. 위험 요소나 우려할 만한 행동 패턴은 발견되지 않았으며, 연령대에 적합한 호기심과 활발함을 보여주었습니다.',
-        pattern: '주로 놀이와 관련된 대화가 많았으며, "재밌어", "좋아", "신나" 같은 긍정적인 표현을 자주 사용했습니다. 질문을 많이 하는 모습을 통해 건강한 호기심을 확인할 수 있었고, 예의바른 언어 사용도 돋보였습니다.',
-        pattern2: '주로 놀이와 관련된 대화가 많았으며, "재밌어", "좋아", "신나" 같은 긍정적인 표현을 자주 사용했습니다. 질문을 많이 하는 모습을 통해 건강한 호기심을 확인할 수 있었고, 예의바른 언어 사용도 돋보였습니다.'
+        highlight: '',
+        pattern: '',
+        pattern2: ''
       },
       
-             // 감정 상태 데이터
-       emotionData: {
-         angry: 15,    // 분노
-         sad: 10,      // 슬픔
-         happy: 30,    // 기쁨
-         surprised: 8, // 놀람
-         neutral: 25,  // 중립
-         anxious: 12   // 불안
-       }
+       // 감정 상태 데이터    {angry, sad, happy, surprised, neutral, anxious}
+       emotionData: {},
     }
   },
   computed: {
@@ -283,6 +250,11 @@ export default {
     // 로그인한 경우에만 사용자 정보를 가져옵니다
     if (this.isLoggedIn) {
       await this.fetchUserInfo();
+      const childId = localStorage.getItem('currentChildId')
+      if (childId) {
+        await this.fetchChildInfo(childId);
+        await this.fetchDailyReport(childId, this.formattedSelectedDate);
+      }
     }
     this.drawEmotionChart();
     this.setTodayDate();
@@ -296,6 +268,103 @@ export default {
       } catch (error) {
         console.error('사용자 정보 가져오기 실패:', error);
         this.userName = '사용자';
+      }
+    },
+
+    // 아이 정보 가져오기
+    async fetchChildInfo(childId) {
+      try {
+        const response = await getChildDetail(childId);
+        const detectWords = await getDetectWords(childId);
+        this.childInfo = {
+          name: response.data.childName,
+          profileImage: response.data.profileImagePath,
+          toyType: response.data.wakeWord,
+          category: detectWords.data.map(word => word.word).join(' / ')
+        }
+        console.log("아이 정보:", this.childInfo);
+
+      } catch (error) {
+        console.error('아이 정보 가져오기 실패:', error);
+      }
+    },
+
+    // 일일 리포트 가져오기
+    async fetchDailyReport(childId, date) {
+      try {
+        const response = await getChildReport(childId, date);
+        const todayReport = response.data;
+        if (todayReport) {
+          this.dailyReport = {
+            highlight: todayReport.reportText,
+            pattern: todayReport.reportText,
+            pattern2: todayReport.reportText,
+          };
+          this.dailyRecords = todayReport.recordList;
+          this.emotionData = {
+            angry: todayReport.angerScore,
+            sad: todayReport.sadnessScore,
+            happy: todayReport.joyScore,
+            surprised: todayReport.surpriseScore,
+            neutral: todayReport.neutralScore,
+            anxious: todayReport.fearScore,
+          };
+        } else {
+          // 최신 리포트 가져오기
+          const response = await getLatestChildReport(childId);
+          const latestReport = response.data;
+          this.dailyReport = {
+            highlight: latestReport.reportText,
+            pattern: latestReport.reportText,
+            pattern2: latestReport.reportText,
+          };
+          this.dailyRecords = latestReport.recordList;
+          this.emotionData = {
+            angry: latestReport.angerScore,
+            sad: latestReport.sadnessScore,
+            happy: latestReport.joyScore,
+            surprised: latestReport.surpriseScore,
+            neutral: latestReport.neutralScore,
+            anxious: latestReport.fearScore,
+          };
+        }
+      } catch (err) {
+        console.error('리포트 가져오기 실패:', err);
+        this.dailyReport = {
+          highlight: "존재하지 않음",
+          pattern: "존재하지 않음",
+          pattern2: "존재하지 않음",
+        };
+        this.dailyRecords = [
+          {id: 1, time: "12:34", detectedKeyword: "엄마"},
+        ];
+        this.emotionData = {
+          angry: 0.3,
+          sad: 0.3,
+          happy: 0.15,
+          surprised: 0.1,
+          neutral: 0.1,
+          anxious: 0.05,
+        };
+      }
+    },
+
+    // 리포트 날짜 목록 가져오기
+    async fetchChildReportDates(childId) {
+      try {
+        const response = await getChildReportDates(childId);
+        this.calendarDays = response.data.map(date => ({
+          date: date,
+          day: new Date(date).getDate(),
+          isCurrentMonth: new Date(date).getMonth() === this.currentDate.getMonth(),
+          isSelected: date === this.formattedSelectedDate,
+          hasRecord: this.dailyRecords.some(record => record.date === date)
+        }));
+
+        console.log("리포트 날짜 목록:", this.calendarDays);
+
+      } catch (err) {
+        console.error('리포트 날짜 목록 가져오기 실패:', err);
       }
     },
 

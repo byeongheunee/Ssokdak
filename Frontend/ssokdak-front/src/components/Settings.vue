@@ -107,8 +107,8 @@ export default {
             }
         }
     },
-    mounted() {
-        this.loadUser()
+    async mounted() {
+        await this.loadUser();
     },
     methods: {
         async loadUser() {
