@@ -1,7 +1,7 @@
 <template>
     <div class='settings-page'>
     <!-- Header Component -->
-    <Header :isLoggedIn="true" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
+    <Header :isLoggedIn="true" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
     
     <!-- Main Content -->
     <div class="settings-content">
@@ -16,8 +16,8 @@
         
         <!-- Content Section -->
         <div class="content-section">
-            <ToggleItem title="개인정보 수정">
-                <UserInfoForm/>
+            <ToggleItem title="개인정보 조회">
+                <UserInfoForm :user="userInfo"/>
             </ToggleItem>
 
             <ToggleItem title="비밀번호 변경">
@@ -69,16 +69,10 @@ import PasswordChangeForm from './PasswordChangeForm.vue'
 import DeviceChangeForm from './DeviceChangeForm.vue'
 import QnAForm from './QnAForm.vue'
 import FaqList from './FaqList.vue'
+import { getUserInfo } from '../api/user'
 
 export default {
     name: "Settings",
-    props: {
-        userName: {
-            type: String,
-            required: true,
-            default: "사용자"
-        }
-    },
     emits: ["navigateToPage", "updateLoginState"], // App.vue로 이벤트 전달
     components: {
         Header,
@@ -90,7 +84,34 @@ export default {
         FaqList
 
     },
+    data() {
+        return {
+            userName: "",
+            userInfo: null
+        }
+    },
+    mounted() {
+        this.loadUser()
+    },
     methods: {
+        async loadUser() {
+            try {
+                const response = await getUserInfo()
+                const data = response?.data || {}
+                const nickname = data.nickname || data.name || ''
+                this.userName = nickname
+                this.userInfo = {
+                    name: nickname,
+                    email: data.email || '',
+                    promo: {
+                        phone: data?.promo?.phone ?? false,
+                        email: data?.promo?.email ?? false,
+                    }
+                }
+            } catch (error) {
+                console.error('사용자 정보 로드 실패:', error)
+            }
+        },
         handleNavigation(pageIndex) {
             // 비로그인 상태 네비게이션 처리
             console.log('Navigate to page:', pageIndex)

@@ -25,12 +25,25 @@
 
     <!-- 안내문 -->
     <p class="form-note">Q&A 답변은 메일로 전송됩니다.</p>
+    
+    <!-- 토스트 메시지 -->
+    <Toast 
+      v-if="toast.show"
+      :message="toast.message"
+      :type="toast.type"
+      :duration="toast.duration"
+    />
   </form>
 </template>
 
 <script>
+import Toast from './Toast.vue';
+
 export default {
   name: "QnAForm",
+  components: {
+    Toast
+  },
   data() {
     return {
       formData: {
@@ -38,6 +51,13 @@ export default {
         email: "",
         question: "",
       },
+      // 토스트 상태
+      toast: {
+        show: false,
+        message: '',
+        type: 'success',
+        duration: 2000
+      }
     };
   },
   computed: {
@@ -49,16 +69,39 @@ export default {
 
     canSubmit() {
       return (
-        this.formData.name.trim() !== "" &&
+        this.formData.email.trim() !== "" &&
         this.isEmailValid &&
         this.formData.question.trim() !== ""
       );
     },
   },
   methods: {
+    // 토스트 메시지 표시
+    showToast(message, type = 'success', duration = 3000) {
+      this.toast = {
+        show: false, // 먼저 false로 설정
+        message: '',
+        type: 'success',
+        duration: 3000
+      };
+      
+      // 다음 tick에서 토스트 표시 (Vue 반응성 보장)
+      this.$nextTick(() => {
+        this.toast = {
+          show: true,
+          message,
+          type,
+          duration
+        };
+      });
+    },
+    
     handleSubmit() {
       console.log("폼 전송 내용:", this.formData);
-      alert("문의가 전송되었습니다.");
+      
+      // 문의 전송 성공 토스트 표시
+      this.showToast("문의가 성공적으로 전송되었습니다!", "success");
+      
       // 이후 API 전송 등 로직 작성
       this.formData = { name: "", email: "", question: "" };
     },
