@@ -24,8 +24,12 @@
               :class="{ 'error': nameError }"
               required
               @input="validateName"
+              @blur="validateName"
             />
             <div v-if="nameError" class="error-message">*한글만 입력 가능합니다</div>
+            <div v-if="nameCheckStatus === 'available'" class="success-message">✓ 닉네임 입력 완료</div>
+            <div v-if="nameCheckStatus === 'unavailable'" class="error-message">*이미 사용 중인 닉네임입니다</div>
+            <div v-if="nameCheckStatus === 'checking'" class="info-message">중복 확인 중...</div>
           </div>
           
           <!-- 이메일 Input + 인증 -->
@@ -47,13 +51,16 @@
                 type="button"
                 id="verify_button"
                 class="verify-btn"
-                :disabled="emailError || !signupData.email || isEmailSending || isEmailVerified"
+                :disabled="emailError || !signupData.email || isEmailSending || isEmailVerified || emailCheckStatus !== 'available'"
                 @click="sendVerificationCode"
               >
                 {{ isEmailVerified ? '인증완료' : (isEmailSending ? '전송 중...' : '인증번호 전송') }}
               </button>
             </div>
             <div v-if="emailError" class="error-message">*올바른 이메일 형식이 아닙니다</div>
+            <div v-if="emailCheckStatus === 'available'" class="success-message">✓ 사용 가능한 이메일입니다</div>
+            <div v-if="emailCheckStatus === 'unavailable'" class="error-message">*이미 사용 중인 이메일입니다</div>
+            <div v-if="emailCheckStatus === 'checking'" class="info-message">중복 확인 중...</div>
 
             <!-- 인증 코드 입력/확인 -->
             <div v-if="isEmailSent && !isEmailVerified" class="code-row">
@@ -120,7 +127,7 @@
 
 <script>
 import Header from './Header.vue'
-import { signup, sendEmailVerification, verifyEmail } from '../api/user'
+import { checkEmailDuplicate, checkNicknameDuplicate, sendEmailVerification, verifyEmail, signup } from '../api/client'
 
 export default {
   name: 'SignupStep2',
@@ -138,12 +145,18 @@ export default {
       nameError: false,
       emailError: false,
       passwordConfirmError: false,
+      // 중복 체크 상태
+      nameCheckStatus: '', // 'checking', 'available', 'unavailable'
+      emailCheckStatus: '', // 'checking', 'available', 'unavailable'
       // 이메일 인증 상태
       isEmailSending: false,
       isEmailSent: false,
       isVerifying: false,
       isEmailVerified: false,
-      verificationCode: ''
+      verificationCode: '',
+      // debounce 타이머
+      nameCheckTimer: null,
+      emailCheckTimer: null
     }
   },
   computed: {
@@ -155,9 +168,11 @@ export default {
              this.signupData.passwordConfirm &&
              !this.nameError &&
              !this.emailError &&
-              !this.passwordConfirmError &&
-              this.signupData.password === this.signupData.passwordConfirm &&
-              this.isEmailVerified
+             !this.passwordConfirmError &&
+             this.signupData.password === this.signupData.passwordConfirm &&
+             this.nameCheckStatus === 'available' &&
+             this.emailCheckStatus === 'available' &&
+             this.isEmailVerified
     }
   },
   methods: {
@@ -173,12 +188,58 @@ export default {
       // 이미 회원가입 페이지에 있으므로 아무것도 하지 않음
     },
     validateName() {
+      console.log('validateName 호출됨:', this.signupData.name)
+      
       // 한글만 허용하는 정규식
       const koreanRegex = /^[가-힣\s]*$/
       if (this.signupData.name && !koreanRegex.test(this.signupData.name)) {
+        console.log('한글 검증 실패')
         this.nameError = true
+        this.nameCheckStatus = ''
+        // 타이머가 있다면 취소
+        if (this.nameCheckTimer) {
+          clearTimeout(this.nameCheckTimer)
+        }
       } else {
+        console.log('한글 검증 통과')
         this.nameError = false
+        
+        // 닉네임 중복 체크 임시 비활성화 (API 403 오류로 인해)
+        if (this.signupData.name.trim() && this.signupData.name.trim().length >= 2) {
+          console.log('닉네임 입력 완료 (중복체크 비활성화)')
+          // 임시로 항상 사용 가능으로 처리
+          this.nameCheckStatus = 'available'
+        } else {
+          this.nameCheckStatus = ''
+        }
+      }
+    },
+    async checkNameDuplicate() {
+      if (this.nameError || !this.signupData.name.trim()) return
+      
+      console.log('닉네임 중복 체크 시작:', this.signupData.name.trim())
+      console.log('요청할 데이터:', { nickname: this.signupData.name.trim() })
+      
+      try {
+        this.nameCheckStatus = 'checking'
+        console.log('API 호출 시작...')
+        const response = await checkNicknameDuplicate(this.signupData.name.trim())
+        
+        console.log('닉네임 중복 체크 응답:', response)
+        console.log('response.available:', response.available)
+        
+        if (response.available) {
+          this.nameCheckStatus = 'available'
+          console.log('사용 가능한 닉네임으로 설정')
+        } else {
+          this.nameCheckStatus = 'unavailable'
+          console.log('사용 불가능한 닉네임으로 설정')
+        }
+      } catch (error) {
+        console.error('닉네임 중복 체크 실패:', error)
+        console.error('에러 상세:', error.response?.data)
+        console.error('에러 상태 코드:', error.response?.status)
+        this.nameCheckStatus = ''
       }
     },
     onEmailInput() {
@@ -186,6 +247,7 @@ export default {
       this.isEmailVerified = false
       this.isEmailSent = false
       this.verificationCode = ''
+      this.emailCheckStatus = ''
       this.validateEmail()
     },
     validateEmail() {
@@ -193,12 +255,55 @@ export default {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
       if (this.signupData.email && !emailRegex.test(this.signupData.email)) {
         this.emailError = true
+        this.emailCheckStatus = ''
+        // 타이머가 있다면 취소
+        if (this.emailCheckTimer) {
+          clearTimeout(this.emailCheckTimer)
+        }
       } else {
         this.emailError = false
+        
+        // 중복 체크 로직 (debounce 적용)
+        if (this.signupData.email.trim() && this.signupData.email.includes('@') && this.signupData.email.includes('.')) {
+          // 기존 타이머 취소
+          if (this.emailCheckTimer) {
+            clearTimeout(this.emailCheckTimer)
+          }
+          this.emailCheckTimer = setTimeout(() => {
+            this.checkEmailDuplicate()
+          }, 300) // 0.3초 후 중복 체크
+        } else {
+          this.emailCheckStatus = ''
+          // 타이머가 있다면 취소
+          if (this.emailCheckTimer) {
+            clearTimeout(this.emailCheckTimer)
+          }
+        }
+      }
+    },
+    async checkEmailDuplicate() {
+      if (this.emailError || !this.signupData.email.trim()) return
+      
+      console.log('이메일 중복 체크 시작:', this.signupData.email.trim())
+      
+      try {
+        this.emailCheckStatus = 'checking'
+        const response = await checkEmailDuplicate(this.signupData.email.trim())
+        
+        console.log('이메일 중복 체크 응답:', response)
+        
+        if (response.available) {
+          this.emailCheckStatus = 'available'
+        } else {
+          this.emailCheckStatus = 'unavailable'
+        }
+      } catch (error) {
+        console.error('이메일 중복 체크 실패:', error)
+        this.emailCheckStatus = ''
       }
     },
     async sendVerificationCode() {
-      if (this.emailError || !this.signupData.email) return
+      if (this.emailError || !this.signupData.email || this.emailCheckStatus !== 'available') return
       try {
         this.isEmailSending = true
         await sendEmailVerification(this.signupData.email)
@@ -265,6 +370,15 @@ export default {
           alert(errorMessage)
         }
       }
+    }
+  },
+  beforeUnmount() {
+    // 컴포넌트 제거 시 타이머 정리
+    if (this.nameCheckTimer) {
+      clearTimeout(this.nameCheckTimer)
+    }
+    if (this.emailCheckTimer) {
+      clearTimeout(this.emailCheckTimer)
     }
   }
 }
@@ -432,6 +546,24 @@ export default {
   font-size: 14px;
   font-weight: 300;
   color: #FF7272;
+  font-family: 'Pretendard';
+  text-align: left;
+}
+
+/* Success Message */
+.success-message {
+  font-size: 14px;
+  font-weight: 300;
+  color: #4CAF50;
+  font-family: 'Pretendard';
+  text-align: left;
+}
+
+/* Info Message */
+.info-message {
+  font-size: 14px;
+  font-weight: 300;
+  color: #2196F3;
   font-family: 'Pretendard';
   text-align: left;
 }
