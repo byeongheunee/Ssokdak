@@ -40,6 +40,7 @@ public class SecurityConfig {
                                 "/api/users/login",
                                 "/api/users/signup",
                                 "/api/users/email-*",
+                                "/api/users/nickname-*",
                                 "/api/users/password-reset/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
