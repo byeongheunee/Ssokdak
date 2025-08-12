@@ -1,9 +1,9 @@
 import axios from "axios";
 
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL || "http://i13a103.p.ssafy.io:8080",
+    baseURL: import.meta.env.VITE_API_BASE_URL || "https://www.ssokdak.site",
     withCredentials: false,    // 쿠키, 세션 필요하면 true
-    timeout: 10000,
+    timeout: 30000,
 })
 
 // 이메일 중복 체크

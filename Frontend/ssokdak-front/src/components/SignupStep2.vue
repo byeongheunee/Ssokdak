@@ -3,6 +3,14 @@
     <!-- Header Component -->
     <Header :isLoggedIn="false" @navigate="handleNavigation" @login="handleLogin" @signup="handleSignup" />
     
+    <!-- Toast Component -->
+    <Toast 
+      v-if="toast.show" 
+      :message="toast.message" 
+      :type="toast.type" 
+      :duration="toast.duration"
+    />
+    
     <!-- Signup Step2 Content -->
     <div class="signup-step2-content">
       <!-- Logo Section -->
@@ -132,12 +140,14 @@
 
 <script>
 import Header from './Header.vue'
+import Toast from './Toast.vue'
 import { checkEmailDuplicate, checkNicknameDuplicate, sendEmailVerification, verifyEmail, signup } from '../api/client'
 
 export default {
   name: 'SignupStep2',
   components: {
-    Header
+    Header,
+    Toast
   },
   data() {
     return {
@@ -163,7 +173,14 @@ export default {
       verificationCode: '',
       // debounce 타이머
       nameCheckTimer: null,
-      emailCheckTimer: null
+      emailCheckTimer: null,
+      // Toast 상태
+      toast: {
+        show: false,
+        message: '',
+        type: 'success',
+        duration: 3000
+      }
     }
   },
   computed: {
@@ -306,10 +323,10 @@ export default {
         this.isEmailSending = true
         const response = await sendEmailVerification(this.signupData.email)
         this.isEmailSent = true
-        alert('인증번호가 이메일로 전송되었습니다.')
+        this.showToast('인증번호가 이메일로 전송되었습니다.', 'success')
       } catch (e) {
         console.error('인증번호 전송 실패:', e)
-        alert(e?.response?.data?.message || '인증번호 전송에 실패했습니다.')
+        this.showToast(e?.response?.data?.message || '인증번호 전송에 실패했습니다.', 'error')
       } finally {
         this.isEmailSending = false
       }
@@ -320,10 +337,10 @@ export default {
         this.isVerifying = true
         await verifyEmail(this.signupData.email, this.verificationCode)
         this.isEmailVerified = true
-        alert('이메일 인증이 완료되었습니다.')
+        this.showToast('이메일 인증이 완료되었습니다.', 'success')
       } catch (e) {
         console.error('이메일 인증 실패:', e)
-        alert(e?.response?.data?.message || '인증번호가 올바르지 않습니다.')
+        this.showToast(e?.response?.data?.message || '인증번호가 올바르지 않습니다.', 'error')
         this.isEmailVerified = false
       } finally {
         this.isVerifying = false
@@ -366,7 +383,7 @@ export default {
           }
           
           const response = await signup(signupData)
-          alert('회원가입이 완료되었습니다!')
+          this.showToast('회원가입이 완료되었습니다!', 'success')
           this.$emit('show-login')
         } catch (error) {
           console.error('회원가입 실패:', error)
@@ -380,9 +397,22 @@ export default {
             errorMessage = '입력 정보를 확인해주세요.'
           }
           
-          alert(errorMessage)
+          this.showToast(errorMessage, 'error')
         }
       }
+    },
+    showToast(message, type = 'success', duration = 3000) {
+      this.toast = {
+        show: true,
+        message,
+        type,
+        duration
+      }
+      
+      // Toast가 사라진 후 상태 초기화
+      setTimeout(() => {
+        this.toast.show = false
+      }, duration + 100) // 애니메이션 시간 고려
     }
   },
   beforeUnmount() {
