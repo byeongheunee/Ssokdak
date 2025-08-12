@@ -90,8 +90,8 @@ export default {
             userInfo: null
         }
     },
-    mounted() {
-        this.loadUser()
+    async mounted() {
+        await this.loadUser();
     },
     methods: {
         async loadUser() {
