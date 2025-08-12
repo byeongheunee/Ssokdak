@@ -13,12 +13,12 @@
       <!-- Login Form -->
       <div class="login-form-container">
         <form class="login-form" @submit.prevent="handleSubmit">
-          <!-- ID Input -->
+          <!-- Email Input -->
           <div class="input-group">
             <input
-              type="text"
-              v-model="loginData.id"
-              placeholder="아이디"
+              type="email"
+              v-model="loginData.email"
+              placeholder="이메일"
               class="login-input"
               required
             />
@@ -38,7 +38,9 @@
           <!-- Login Buttons -->
           <div class="button-group">
             <button type="button" class="signup-btn" @click="goToSignup">회원가입</button>
-            <button type="submit" class="login-btn">로그인</button>
+            <button type="submit" class="login-btn" :disabled="isLoading">
+              {{ isLoading ? '로그인 중...' : '로그인' }}
+            </button>
           </div>
         </form>
         
@@ -55,6 +57,7 @@
 
 <script>
 import Header from './Header.vue'
+import { login } from '../api/user'
 
 export default {
   name: 'LoginPage',
@@ -64,9 +67,10 @@ export default {
   data() {
     return {
       loginData: {
-        id: '',
+        email: '',
         password: ''
-      }
+      },
+      isLoading: false
     }
   },
   methods: {
@@ -81,12 +85,45 @@ export default {
       // 헤더에서 회원가입 버튼 클릭 시 호출
       this.$emit('show-signup')
     },
-    handleSubmit() {
+    async handleSubmit() {
       // 로그인 처리 로직
-      if (this.loginData.id && this.loginData.password) {
-        console.log('로그인 시도:', this.loginData)
-        // 여기에 실제 로그인 API 호출 로직 추가
-        alert('로그인 기능은 아직 구현되지 않았습니다.')
+      if (this.loginData.email && this.loginData.password) {
+        this.isLoading = true
+        try {
+          console.log('로그인 시도:', this.loginData)
+          
+          const response = await login({
+            email: this.loginData.email,
+            password: this.loginData.password
+          })
+          
+          console.log('로그인 성공:', response.data)
+          
+          // 토큰 저장
+          if (response.data.accessToken) {
+            localStorage.setItem('accessToken', response.data.accessToken)
+            localStorage.setItem('refreshToken', response.data.refreshToken)
+            
+            alert('로그인에 성공했습니다!')
+            this.$emit('login-success')
+            // this.$emit('navigate-to-main', 0)
+          }
+        } catch (error) {
+          console.error('로그인 실패:', error)
+          let errorMessage = '로그인에 실패했습니다.'
+          
+          if (error.response?.data?.message) {
+            errorMessage = error.response.data.message
+          } else if (error.response?.status === 401) {
+            errorMessage = '이메일 또는 비밀번호가 올바르지 않습니다.'
+          } else if (error.response?.status === 404) {
+            errorMessage = '존재하지 않는 사용자입니다.'
+          }
+          
+          alert(errorMessage)
+        } finally {
+          this.isLoading = false
+        }
       }
     },
     goToSignup() {
@@ -155,11 +192,13 @@ export default {
 }
 
 .input-group {
-  width: 100%;
+  width: 80%;
+  margin-left: auto;
+  margin-right: auto;
 }
 
  .login-input {
-   width: 80%;
+   width: 100%;
    height: 48px;
    padding: 0 1.5rem;
    border: 1px solid #e0e0e0;
@@ -226,6 +265,11 @@ export default {
   background-color: #0a3a5f;
 }
 
+.login-btn:disabled {
+  background-color: #cccccc;
+  cursor: not-allowed;
+}
+
 /* Find Links */
 .find-links {
   display: flex;
@@ -248,43 +292,7 @@ export default {
 }
 
 .divider {
-  color: #e0e0e0;
+  color: #9e9e9e;
   font-size: 0.9rem;
 }
-
- /* Responsive Design */
- @media (max-width: 768px) {
-   .login-content {
-     padding: 1rem;
-     gap: 2rem;
-   }
-   
-   .logo-image {
-     width: 120px;
-     height: 120px;
-   }
-   
-   .login-form-container {
-     max-width: 500px;
-   }
-   
-   .button-group {
-     flex-direction: column;
-   }
- }
- 
- @media (max-width: 480px) {
-   .login-content {
-     padding: 1rem 0.5rem;
-   }
-   
-   .login-form-container {
-     max-width: 400px;
-   }
-   
-   .logo-image {
-     width: 100px;
-     height: 100px;
-   }
- }
 </style>

@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, nextTick, onMounted } from 'vue'
 import MainPage from './components/MainPage.vue'
 import LoginPage from './components/LoginPage.vue'
 import SignupPage from './components/SignupPage.vue'
@@ -10,8 +10,20 @@ import Header from './components/Header.vue'
 import Settings from './components/Settings.vue'
 
 const currentPage = ref('main') // 'main', 'login', 'signup', 'signup-step2', 'child-info', 'dashboard'
-const isLoggedIn = ref(true) // 로그인 상태 관리 (테스트용 true)
+const isLoggedIn = ref(false) // 로그인 상태를 false로 변경 (로그아웃 상태)
 const pageKey = ref(0) // 페이지 강제 리렌더링을 위한 키
+
+// 초기 로그인 상태 확인
+const checkLoginStatus = () => {
+  const accessToken = localStorage.getItem('accessToken')
+  isLoggedIn.value = !!accessToken
+  console.log('초기 로그인 상태 확인:', isLoggedIn.value)
+}
+
+// 컴포넌트 마운트 시 로그인 상태 확인
+onMounted(() => {
+  checkLoginStatus()
+})
 
 const showLoginPage = () => {
   currentPage.value = 'login'
@@ -45,7 +57,8 @@ const showChildInfoPage = () => {
   currentPage.value = 'child-info'
 }
 
-const showDashboardPage = () => {
+const showDashboardPage = (childId) => {
+  localStorage.setItem('currentChildId', String(childId ?? ''))
   currentPage.value = 'dashboard'
 }
 
@@ -54,17 +67,19 @@ const showSettingsPage = () => {
 }
 
 
-// 로그인 후 페이지 네비게이션 처리
-const handlePageNavigation = (pageName) => {
-  console.log('네비게이션 요청:', pageName)
+// 페이지 네비게이션 이벤트 처리
+const handlePageNavigation = (pageName, payload) => {
+  console.log('네비게이션 요청:', pageName, payload)
   if (pageName === 'main') {
     showMainPage()
   } else if (pageName === 'dashboard') {
-    showDashboardPage()
+    showDashboardPage(payload?.childId)
   } else if (pageName === 'childInfo') {
     showChildInfoPage()
   } else if (pageName === 'settings') {
     showSettingsPage()
+  } else if (pageName === 'login') {
+    showLoginPage()
   }
 }
 
@@ -85,6 +100,26 @@ const handleSignup = () => {
   console.log('회원가입 요청')
   showSignupPage()
 }
+
+// 로그인 성공 처리
+const handleLoginSuccess = () => {
+  console.log('로그인 성공')
+  isLoggedIn.value = true
+  // showMainPage()
+  showChildInfoPage()
+}
+
+// 로그아웃 처리
+const handleLogout = async () => {
+  console.log('로그아웃')
+  localStorage.removeItem('accessToken')
+  localStorage.removeItem('refreshToken')
+  localStorage.removeItem('userInfo')
+  isLoggedIn.value = false
+  // 헤더가 먼저 재렌더링되도록 다음 사이클까지 대기
+  await nextTick()
+  showMainPage()
+}
 </script>
 
 <template>
@@ -94,12 +129,14 @@ const handleSignup = () => {
       :isLoggedIn="isLoggedIn"
       @show-login="showLoginPage"
       @show-signup="showSignupPage"
-      @navigateToPage="handlePageNavigation"
+      @navigate-to-page="handlePageNavigation"
+      @logout="handleLogout"
     />
     <LoginPage 
       v-if="currentPage === 'login'" 
       @navigate-to-main="showMainPage"
       @show-signup="showSignupPage"
+      @login-success="handleLoginSuccess"
     />
     <SignupPage 
       v-if="currentPage === 'signup'" 
@@ -114,18 +151,23 @@ const handleSignup = () => {
     />
     <ChildInfo 
       v-if="currentPage === 'child-info'" 
-      @navigateToPage="handlePageNavigation"
+      :isLoggedIn="isLoggedIn" 
+      @navigate-to-page="handlePageNavigation"
+      @logout="handleLogout"
     />
     <Dashboard 
       v-if="currentPage === 'dashboard'" 
-      @navigateToPage="handlePageNavigation"
+      :isLoggedIn="isLoggedIn"
+      @navigate-to-page="handlePageNavigation"
+      @logout="handleLogout"
     />
     <Settings 
       v-if="currentPage === 'settings'" 
-      @navigateToPage="handlePageNavigation"
+      @navigate-to-page="handlePageNavigation"
       @navigate="handleNavigation"
       @login="handleLogin"
       @signup="handleSignup"
+      @logout="handleLogout"
       @updateLoginState="isLoggedIn = $event"
     />
   </div>

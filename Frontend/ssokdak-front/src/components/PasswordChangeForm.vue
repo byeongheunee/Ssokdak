@@ -33,7 +33,7 @@
                 @input="validatePasswordConfirm"
                 @blur="validatePasswordConfirm"
             />
-            <div v-if="passwordConfirmError" class="error-message">*비밀번호가 다릅니다</div>
+            <div v-if="passwordConfirmError" class="error-message">비밀번호가 다릅니다</div>
         </div>
 
         <!-- 저장 버튼 -->
@@ -46,14 +46,26 @@
                 저장
             </button>
         </div>
+        
+        <!-- 토스트 메시지 -->
+        <Toast 
+          v-if="toast.show"
+          :message="toast.message"
+          :type="toast.type"
+          :duration="toast.duration"
+        />
     </form>
 </template>
 
 <script>
 import axios from 'axios'
+import Toast from './Toast.vue'
 
 export default {
     name: "PasswordChangeForm",
+    components: {
+        Toast
+    },
     data() {
         return {
             userInfo: {
@@ -62,6 +74,13 @@ export default {
                 passwordConfirm: ""
             },
             passwordConfirmError: false,
+            // 토스트 상태
+            toast: {
+                show: false,
+                message: '',
+                type: 'success',
+                duration: 2000
+            }
         }
     },
     computed: {
@@ -83,20 +102,46 @@ export default {
                 this.passwordConfirmError = false
             }
         },
+        // 토스트 메시지 표시
+        showToast(message, type = 'success', duration = 2000) {
+            this.toast = {
+                show: false, // 먼저 false로 설정
+                message: '',
+                type: 'success',
+                duration: 3000
+            };
+            
+            // 다음 tick에서 토스트 표시 (Vue 반응성 보장)
+            this.$nextTick(() => {
+                this.toast = {
+                    show: true,
+                    message,
+                    type,
+                    duration
+                };
+            });
+        },
         async handleSubmit() {
             if (this.canSubmit) {
                 console.log("비밀번호 변경 데이터:", this.userInfo)
                 try {
                     await axios.put("/api/users/me/password", {
-                        password: this.userInfo.newPassword
+                        currentPassword: this.userInfo.currentPassword,
+                        newPassword: this.userInfo.newPassword
                     })
-                    alert("비밀번호가 변경되었습니다!")
-                    // 초기의 설정 페이지가 보여진다.
+                    
+                    // 비밀번호 변경 성공 토스트 표시
+                    this.showToast("비밀번호가 성공적으로 변경되었습니다!", "success")
+                    
+                    // 폼 초기화
                     this.userInfo.currentPassword = ""
                     this.userInfo.newPassword = ""
                     this.userInfo.passwordConfirm = ""
+                    this.passwordConfirmError = false
                 } catch (error) {
                     console.error("비밀번호 변경 실패")
+                    // 비밀번호 변경 실패 토스트 표시
+                    this.showToast("비밀번호 변경에 실패했습니다. 다시 시도해주세요.", "error")
                 }   
             }
         }
