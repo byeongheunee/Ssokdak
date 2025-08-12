@@ -197,7 +197,7 @@ export default {
                     if (deviceSerialNumber && deviceSerialNumber !== 'ABC123') {
                         const deviceInfo = await getDeviceInfo(this.deviceInfo.serialNumber);
                         console.log("기기 정보 로드 성공:", deviceInfo.data);
-                        this.deviceInfo.voice = deviceInfo.data.voiceType;
+                        this.deviceInfo.voice = deviceInfo.data.voice_type;
                         console.log("기기 목소리 타입:", this.deviceInfo.voice);
                     } else {
                         console.log("유효하지 않은 시리얼넘버, 기기 정보 로드 생략");
