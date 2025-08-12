@@ -34,10 +34,8 @@ export default {
     },
     methods: {
         show() {
-            console.log(`[TOAST COMPONENT] 표시: ${this.message} (${this.type})`); // 디버깅용 로그
             this.visible = true
             setTimeout(() => {
-                console.log(`[TOAST COMPONENT] 숨김: ${this.message}`);
                 this.visible = false
             }, this.duration)
         }
