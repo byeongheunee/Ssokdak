@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.env
+*.log
+output/
+chat_logs/
+data/
+tts_model/
+emotion_model/
+llm/
+*.gguf
+*.pth
+*.onnx
+*.json
+*.wav
+*.env

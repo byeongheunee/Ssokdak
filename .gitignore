@@ -1,5 +1,19 @@
-/Backend/ssokdak/.idea/gradle.xml
-Backend/ssokdak/src/main/resources/application-secret.properties
-Backend/ssokdak/.idea/dataSources.xml
-Backend/ssokdak/.idea/compiler.xml
-Backend/ssokdak/.idea/.gitignore
+*.onnx
+*.gguf
+*.pt
+*.pth
+*.zip
+*.tar
+__pycache__/
+.ipynb_checkpoints/
+
+# IntelliJ / Eclipse / VSCode 등 IDE 설정
+Backend/.idea/
+Backend/.classpath
+Backend/.project
+Backend/bin/
+
+# OS 자동 생성 파일
+.DS_Store
+Thumbs.db
+.ipynb_checkpoints
