@@ -12,17 +12,12 @@ import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -33,7 +28,6 @@ import org.springframework.web.multipart.MultipartFile;
 public class DeviceController {
 
     private final DeviceService deviceService;
-
 
     // ----------------------------------------------------------------------
     // 1) 기기 설명 정보 조회
@@ -84,23 +78,14 @@ public class DeviceController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public RecordUploadResponse uploadAudioOnly(
-            @Parameter(description = "기기 시리얼", required = true)
             @RequestParam String serial,
+            @RequestParam(value="audio", required=false) MultipartFile audio
+           ) {
 
-            @Parameter(
-                    name = "audio",
-                    description = "업로드할 WAV 파일",
-                    required = true,
-                    schema = @Schema(type = "string", format = "binary")
-            )
-            @RequestPart("audio") MultipartFile audio
-    ) {
+        if (audio.isEmpty()) throw new IllegalArgumentException("오디오 파일이 비어 있습니다.");
         String path = deviceService.uploadAudio(serial, audio);
-        return new RecordUploadResponse(null, serial, path, 0);
+        return new RecordUploadResponse(serial, path);
     }
-
-
-
 
     // ----------------------------------------------------------------------
     // 3) 대화/감정 JSON 업로드
@@ -108,7 +93,7 @@ public class DeviceController {
     @Operation(
             summary = "대화/감정 JSON 업로드",
             description = "기기에서 분석한 대화 로그 및 감정 요약을 업로드합니다. 내부적으로 serial→childId를 조회하여 저장합니다.",
-            requestBody = @RequestBody(
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = ConversationJsonRequest.class),
@@ -146,12 +131,15 @@ public class DeviceController {
                             content = @Content(schema = @Schema(implementation = ConversationUploadResponse.class))
                     )
             }
-
     )
-    @PostMapping(value = "/conversation", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(
+            value = "/conversation",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
     public ResponseEntity<ConversationUploadResponse> uploadConversation(
             @RequestParam String serial,
-            @Valid @RequestBody ConversationJsonRequest request
+            @Valid @org.springframework.web.bind.annotation.RequestBody ConversationJsonRequest request
     ) {
         Long childId = deviceService.resolveChildIdBySerial(serial);
         var res = deviceService.handleConversationJson(serial, childId, request);
@@ -164,7 +152,7 @@ public class DeviceController {
     @Operation(
             summary = "기기 목소리 타입 변경",
             description = "페이지에서 설정한 목소리 타입을 저장합니다. (여자: D / 남자: A)",
-            requestBody = @RequestBody(
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     content = @Content(
                             schema = @Schema(implementation = UpdateVoiceTypeRequest.class),
@@ -178,10 +166,9 @@ public class DeviceController {
     public ResponseEntity<Void> updateVoiceType(
             @Parameter(name = "serial", in = ParameterIn.PATH, required = true, description = "기기 시리얼", example = "ABC123456")
             @PathVariable String serial,
-            @Valid @RequestBody UpdateVoiceTypeRequest req
+            @Valid @org.springframework.web.bind.annotation.RequestBody UpdateVoiceTypeRequest req
     ) {
         deviceService.updateVoiceTypeBySerial(serial, req.getVoiceType());
         return ResponseEntity.noContent().build();
     }
-
 }
