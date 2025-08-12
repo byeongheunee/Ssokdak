@@ -1,8 +1,8 @@
 <template>
   <div class="main-page">
     <!-- Header Component -->
-    <Header :isLoggedIn="isLoggedIn" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
-
+    <Header :isLoggedIn="isLoggedIn" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
+    
     <!-- Main Content 1 -->
     <div class="main-content">
       <!-- Left Section - Text Content -->
@@ -15,25 +15,26 @@
           부모님께 실시간 성장 리포트를 전달합니다
         </p>
         <div class="button-wrapper">
-          <button class="service-button">서비스 시작하기</button>
+          <button class="service-button" @click="handleServiceStart">서비스 시작하기</button>
         </div>
       </div>
 
       <!-- Right Section - Image -->
       <div class="image-section">
         <img class="main-image" :src="currentImage" alt="Main Image" />
-
+        
         <!-- Pagination Dots -->
         <div class="pagination-dots">
-          <div
-              v-for="(img, index) in images"
-              :key="index"
-              class="dot"
-              :class="{ active: currentImageIndex === index }"
+          <div 
+            v-for="(img, index) in images" 
+            :key="index"
+            class="dot"
+            :class="{ active: currentImageIndex === index }"
+            @click="changeImage(index)"
           ></div>
         </div>
       </div>
-
+      
       <!-- Scroll Indicator 1 -->
       <div class="scroll-indicator-wrapper">
         <div class="scroll-indicator bounce" @click="scrollToPage(1)">
@@ -54,40 +55,40 @@
             <div class="pentagon-subtitle">아이 맞춤형 AI 친구"</div>
           </div>
         </div>
-
+        
         <!-- 점들 (오각형 꼭지점에 위치) -->
         <div class="feature-dot dot-top"></div>
         <div class="feature-dot dot-top-right"></div>
         <div class="feature-dot dot-bottom-right"></div>
         <div class="feature-dot dot-bottom-left"></div>
         <div class="feature-dot dot-left"></div>
-
+        
         <!-- 텍스트들 (점에서 조금 떨어진 위치) -->
-        <div class="feature-text text-top"
-             data-index="0"
-             data-original="이상행동 정밀 감지"
+        <div class="feature-text text-top" 
+             data-index="0" 
+             data-original="이상행동 정밀 감지" 
              data-detailed="부모가 설정한 키워드로<br/>이상 행동을 정밀 감지합니다">이상행동 정밀 감지</div>
-        <div class="feature-text text-top-right"
-             data-index="1"
-             data-original="스마트 시스템"
+        <div class="feature-text text-top-right" 
+             data-index="1" 
+             data-original="스마트 시스템" 
              data-detailed="여러 명의 아이를 동시에 <br/>관리할 수 있는스마트 시스템입니다">스마트 시스템</div>
-        <div class="feature-text text-bottom-right"
-             data-index="2"
-             data-original="친근한 목소리"
+        <div class="feature-text text-bottom-right" 
+             data-index="2" 
+             data-original="친근한 목소리" 
              data-detailed="아이가 친근함을 느낄 수 있는<br/>자연스러운 목소리로 대화합니다">친근한 목소리</div>
-        <div class="feature-text text-bottom-left"
-             data-index="3"
-             data-original="성장리포트"
+        <div class="feature-text text-bottom-left" 
+             data-index="3" 
+             data-original="성장리포트" 
              data-detailed="매일 아이의 감정 변화를 분석하여<br/>성장 리포트를 제공합니다">성장리포트</div>
-        <div class="feature-text text-left"
-             data-index="4"
-             data-original="맞춤형 케어"
+        <div class="feature-text text-left" 
+             data-index="4" 
+             data-original="맞춤형 케어" 
              data-detailed="아이의 개별 특성에 맞춘<br/>맞춤형 케어를 제공합니다">맞춤형 케어</div>
-
+        
         <!-- 원형 배경 -->
         <div class="circle-background"></div>
       </div>
-
+      
       <!-- Scroll Indicator 2 -->
       <div class="scroll-indicator-wrapper-2">
         <div class="scroll-indicator bounce" @click="scrollToPage(2)">
@@ -174,7 +175,7 @@
           <span class="highlight-text-white">믿을 수 있는 </span>
           <span class="highlight-text-red">쏙닥</span>
         </h1>
-
+        
         <div class="stats-container">
           <div class="stat-item">
             <div class="stat-number">98%</div>
@@ -261,6 +262,7 @@
 
 <script>
 import Header from './Header.vue'
+import { gsap } from 'gsap'
 
 export default {
   name: "MainPage",
@@ -301,7 +303,7 @@ export default {
     if (this.imageInterval) {
       clearInterval(this.imageInterval)
     }
-
+    
     // 이벤트 리스너 정리
     if (this.wheelHandler) {
       window.removeEventListener('wheel', this.wheelHandler)
@@ -326,6 +328,21 @@ export default {
       console.log('MainPage에서 네비게이션 이벤트 발생:', pageName)
       this.$emit('navigateToPage', pageName)
     },
+    handleServiceStart() {
+      // 로그인 여부에 따라 동작 분기
+      if (this.isLoggedIn) {
+        // 로그인 상태면 자녀 정보 페이지로 이동
+        this.$emit('navigateToPage', 'childInfo')
+      } else {
+        // 비로그인 상태면 로그인 페이지로 이동
+        this.$emit('show-login')
+      }
+    },
+    handleLogout() {
+      // 로그아웃 이벤트 처리
+      console.log('MainPage에서 로그아웃 이벤트 발생')
+      this.$emit('logout')
+    },
     scrollToPage(pageIndex) {
       if (pageIndex >= 0 && pageIndex < this.pages?.length) {
         // 부드러운 전환을 위한 CSS 애니메이션 적용
@@ -342,7 +359,7 @@ export default {
           }
         })
         this.currentPage = pageIndex
-
+        
         // 페이지 변경 시 텍스트 강조 상태 초기화
         if (pageIndex !== 1) {
           this.resetTextEmphasis()
@@ -352,34 +369,36 @@ export default {
     initScrollAnimation() {
       let isScrolling = false
       this.pages = document.querySelectorAll('.main-content, .main-content-2, .main-content-3, .main-content-4')
-
+      
       const handleWheel = (e) => {
         e.preventDefault()
-
+        
         if (isScrolling) return
-
+        
         isScrolling = true
-
+        
         if (this.currentPage === 1) {
           if (e.deltaY > 0) {
             if (this.currentTextIndex < this.totalTexts - 1) {
               this.currentTextIndex++
               this.emphasizeText(this.currentTextIndex)
             } else {
-              if (this.currentPage < this.pages.length - 1) {
-                this.currentPage++
-                this.scrollToPage(this.currentPage)
-              }
+              // 마지막 텍스트까지 본 후 다음 페이지로
+              this.currentPage++
+              this.scrollToPage(this.currentPage)
+              this.currentTextIndex = -1 // 텍스트 인덱스 초기화
             }
           } else if (e.deltaY < 0) {
-            if (this.currentTextIndex >= 0) {
+            if (this.currentTextIndex > 0) {
               this.deemphasizeText(this.currentTextIndex)
               this.currentTextIndex--
+            } else if (this.currentTextIndex === 0) {
+              this.deemphasizeText(this.currentTextIndex)
+              this.currentTextIndex = -1
             } else {
-              if (this.currentPage > 0) {
-                this.currentPage--
-                this.scrollToPage(this.currentPage)
-              }
+              // 이전 페이지로
+              this.currentPage--
+              this.scrollToPage(this.currentPage)
             }
           }
         } else {
@@ -389,17 +408,22 @@ export default {
           } else if (e.deltaY < 0 && this.currentPage > 0) {
             this.currentPage--
             this.scrollToPage(this.currentPage)
+            // 오각형 페이지로 돌아갈 때는 텍스트 인덱스를 초기화 (-1)
+            if (this.currentPage === 1) {
+              this.currentTextIndex = -1
+              this.resetTextEmphasis()
+            }
           }
         }
-
+        
         setTimeout(() => {
           isScrolling = false
         }, 600)
       }
-
+      
       const handleKeydown = (e) => {
         if (isScrolling) return
-
+        
         if (this.currentPage === 1) {
           if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
             isScrolling = true
@@ -430,50 +454,87 @@ export default {
           }
         }
       }
-
+      
       window.addEventListener('wheel', handleWheel, { passive: false })
       window.addEventListener('keydown', handleKeydown)
-
+      
       // 초기 페이지 설정
       this.scrollToPage(0)
-
+      
       // 이벤트 리스너를 인스턴스 변수에 저장
       this.wheelHandler = handleWheel
       this.keydownHandler = handleKeydown
     },
-
-    emphasizeText(index) {
-      // 모든 텍스트 처리
-      const allTexts = document.querySelectorAll('.feature-text')
-      allTexts.forEach((text, i) => {
-        const textIndex = parseInt(text.getAttribute('data-index'))
-
-        if (textIndex === index) {
-          // 현재 강조할 텍스트
-          const detailedText = text.getAttribute('data-detailed')
-          text.innerHTML = detailedText
-          text.classList.add('emphasized')
-          text.classList.remove('dimmed')
-        } else {
-          // 나머지 텍스트들 - 작게 만들기
-          const originalText = text.getAttribute('data-original')
-          text.innerHTML = originalText
-          text.classList.remove('emphasized')
-          text.classList.add('dimmed')
-        }
-      })
-
-      // Pentagon과 Circle 축소
+    
+        emphasizeText(index) {
+      // 1단계: Pentagon과 Circle 먼저 축소 (CSS 방식)
       this.scaleElements(true)
-    },
+      
+      // 2단계: 0.3초 후 텍스트 애니메이션 시작
+      setTimeout(() => {
+        const allTexts = document.querySelectorAll('.feature-text')
+        
+        allTexts.forEach((text, i) => {
+          const textIndex = parseInt(text.getAttribute('data-index'))
 
-    deemphasizeText(index) {
+          if (textIndex === index) {
+            // 현재 강조할 텍스트
+            const detailedText = text.getAttribute('data-detailed')
+            text.innerHTML = detailedText
+            text.classList.add('emphasized')
+            text.classList.remove('dimmed')
+            
+            // GSAP 애니메이션 - 강조
+            gsap.fromTo(text, 
+              { 
+                scale: 0.8, 
+                opacity: 0.7,
+                rotateY: -15 
+              },
+              { 
+                scale: 1.1, 
+                opacity: 1,
+                rotateY: 0,
+                duration: 0.6,
+                ease: "back.out(1.2)",
+                transformOrigin: "center center"
+              }
+            )
+          } else {
+            // 나머지 텍스트들 - 작게 만들기
+            const originalText = text.getAttribute('data-original')
+            text.innerHTML = originalText
+            text.classList.remove('emphasized')
+            text.classList.add('dimmed')
+            
+            // GSAP 애니메이션 - 비강조
+            gsap.to(text, {
+              scale: 0.9,
+              opacity: 0.5,
+              duration: 0.4,
+              ease: "power2.out"
+            })
+          }
+        })
+      }, 300) // Pentagon 축소 완료 후 텍스트 애니메이션 시작
+    },
+    
+        deemphasizeText(index) {
       const targetText = document.querySelector(`.feature-text[data-index="${index}"]`)
       if (targetText) {
         const originalText = targetText.getAttribute('data-original')
         targetText.innerHTML = originalText
         targetText.classList.remove('emphasized')
         targetText.classList.remove('dimmed')
+        
+        // GSAP 애니메이션 - 원래 상태로 복원
+        gsap.to(targetText, {
+          scale: 1,
+          opacity: 1,
+          rotateY: 0,
+          duration: 0.4,
+          ease: "power2.out"
+        })
       }
 
       // Pentagon과 Circle 복원 (다른 강조된 텍스트가 없다면)
@@ -483,11 +544,17 @@ export default {
         const allTexts = document.querySelectorAll('.feature-text')
         allTexts.forEach(text => {
           text.classList.remove('dimmed')
+          gsap.to(text, {
+            scale: 1,
+            opacity: 1,
+            duration: 0.4,
+            ease: "power2.out"
+          })
         })
       }
     },
-
-    resetTextEmphasis() {
+    
+        resetTextEmphasis() {
       // 모든 텍스트를 원래 상태로 복원
       const allTexts = document.querySelectorAll('.feature-text')
       allTexts.forEach(text => {
@@ -495,18 +562,27 @@ export default {
         text.innerHTML = originalText
         text.classList.remove('emphasized')
         text.classList.remove('dimmed')
+        
+        // GSAP 애니메이션 - 모든 텍스트 원래 상태로
+        gsap.to(text, {
+          scale: 1,
+          opacity: 1,
+          rotateY: 0,
+          duration: 0.4,
+          ease: "power2.out"
+        })
       })
 
       // Pentagon과 Circle 원래 크기로 복원
       this.scaleElements(false)
       this.currentTextIndex = -1
     },
-
+    
     scaleElements(shouldScale) {
       const pentagon = document.querySelector('.pentagon')
       const circle = document.querySelector('.circle-background')
       const pentagonContainer = document.querySelector('.pentagon-container')
-
+      
       if (shouldScale) {
         // 텍스트가 강조되면 Pentagon과 Circle 60% 축소
         if (pentagon) {
@@ -535,10 +611,18 @@ export default {
       if (this.imageInterval) {
         clearInterval(this.imageInterval)
       }
-
+      
       this.imageInterval = setInterval(() => {
         this.currentImageIndex = (this.currentImageIndex + 1) % this.images.length
       }, 10000) // 10초 간격
+    },
+    
+    changeImage(index) {
+      // 이미지 인덱스 변경
+      this.currentImageIndex = index
+      
+      // 자동 회전 타이머 재시작 (점 클릭 후에도 자동 회전 유지)
+      this.startImageRotation()
     }
   }
 }
@@ -615,12 +699,13 @@ export default {
   font-family: "Pretendard-Thin";
   font-size: 20px;
   font-weight: 100;
-  line-height: 1.2;
+  line-height: 1.6;
   margin-bottom: 55px;
   max-width: 555px;
   width: 100%;
   margin-left: 0;
   text-align: left;
+  opacity: 0.9;
 }
 
 .button-wrapper {
@@ -645,8 +730,13 @@ export default {
 
 .service-button:hover {
   background-color: #051f3a;
-  transform: translateY(-2px);
-  box-shadow: 0px 6px 8px rgba(0, 0, 0, 0.3);
+  transform: translateY(-1px);
+  box-shadow: 0px 6px 12px rgba(0, 0, 0, 0.3);
+}
+
+.service-button:active {
+  transform: translateY(-1px);
+  box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.25);
 }
 
 /* Image Section */
@@ -666,9 +756,15 @@ export default {
   height: 400px;
   object-fit: cover;
   border-radius: 20px;
-  transition: opacity 0.5s ease-in-out;
+  transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
   border: 0.4px solid #585555;
   box-shadow: 0px 8px 12px rgba(0, 0, 0, 0.25);
+  transform: scale(1);
+}
+
+.main-image:hover {
+  transform: scale(1.005);
+  box-shadow: 0px 10px 16px rgba(0, 0, 0, 0.28);
 }
 
 /* Pagination Dots */
@@ -685,7 +781,15 @@ export default {
   height: 8px;
   border-radius: 6px;
   background-color: #d9d9d9;
-  transition: background-color 0.5s ease;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  transform: scale(1);
+}
+
+.dot:hover {
+  background-color: #aaa;
+  transform: scale(1.2);
+  box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.15);
 }
 
 .dot.active {
@@ -735,16 +839,20 @@ export default {
     transform: translateY(0);
   }
   40% {
-    transform: translateY(-8px);
+    transform: translateY(-10px);
   }
   60% {
-    transform: translateY(-4px);
+    transform: translateY(-5px);
   }
 }
 
 /* 두 번째 페이지 스타일 */
 .main-content-2 {
-  background-color: #FFEDE5;
+  background: linear-gradient(135deg, #FFEDE5 0%, #FFF0E8 50%, #FFEDE5 100%);
+  background-image: 
+    radial-gradient(circle at 20% 80%, rgba(255, 107, 53, 0.08) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(255, 107, 53, 0.06) 0%, transparent 50%),
+    radial-gradient(circle at 40% 40%, rgba(255, 255, 255, 0.4) 0%, transparent 50%);
   width: 100vw;
   max-width: 100vw;
   height: 100vh;
@@ -783,14 +891,20 @@ export default {
   width: 80%;
   height: 75%;
   aspect-ratio: 1;
-  background: linear-gradient(135deg, #FF1C1C 0%, #FF4848 38%, #ED6A6A 75%, #fab9b9 100%);
+  background: linear-gradient(135deg, #FF2C2C 0%, #FF5858 25%, #ED7A7A 65%, #F0C4C4 100%);
   clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
   z-index: 10;
-  filter: drop-shadow(0 10px 20px rgba(255, 28, 28, 0.3));
+  filter: drop-shadow(0 12px 24px rgba(255, 44, 44, 0.35));
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pentagon:hover {
+  filter: drop-shadow(0 16px 32px rgba(255, 44, 44, 0.4));
+  transform: translateY(-2px);
 }
 
 .pentagon-text {
@@ -818,11 +932,20 @@ export default {
 /* Feature Dots - 오각형 꼭지점에 정확히 위치 */
 .feature-dot {
   position: absolute;
-  width: clamp(6px, 1.5vmin, 10px);
-  height: clamp(6px, 1.5vmin, 10px);
-  background-color: #E55A2B;
+  width: clamp(8px, 2vmin, 12px);
+  height: clamp(8px, 2vmin, 12px);
+  background: linear-gradient(135deg, #FF6B35 0%, #E55A2B 50%, #D64933 100%);
   border-radius: 50%;
   z-index: 15;
+  box-shadow: 0 2px 8px rgba(229, 90, 43, 0.4);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+}
+
+.feature-dot:hover {
+  transform: scale(1.3);
+  box-shadow: 0 4px 12px rgba(229, 90, 43, 0.6);
+  background: linear-gradient(135deg, #FF7B45 0%, #F55A2B 50%, #E64933 100%);
 }
 
 /* 점들의 위치 - 오각형 꼭지점에 맞춤 */
@@ -858,108 +981,108 @@ export default {
   font-family: "Pretendard-SemiBold";
   font-size: clamp(12px, 3.5vmin, 28px);
   font-weight: 600;
-  color: #000000;
+  color: #555555;
   white-space: nowrap;
   text-align: center;
   z-index: 15;
 }
 
-/* 텍스트들의 위치 - 점에서 10px 마진 */
+/* 텍스트들의 위치 - 점에서 적당한 거리 */
 .text-top {
-  top: -4%;
+  top: -7%;
   left: 50%;
   transform: translateX(-50%);
 }
 
 .text-top-right {
-  top: 35%;
-  right: -30%;
+  top: 33%;
+  right: -32%;
 }
 
 .text-bottom-right {
-  bottom: 1%;
-  right: -10%;
+  bottom: -1%;
+  right: -14%;
 }
 
 .text-bottom-left {
-  bottom: 1%;
-  left: -10%;
+  bottom: -1%;
+  left: -14%;
 }
 
 .text-left {
-  top: 35%;
-  left: -25%;
+  top: 33%;
+  left: -28%;
 }
 
 /* 강조된 텍스트 스타일 */
 .feature-text.emphasized {
   font-size: clamp(20px, 3.5vmin, 48px) !important;
-  font-weight: 500 !important;
-  color: #07294E !important;
-  text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.1);
-  transition: font-size 0.5s ease-in-out, font-weight 0.5s ease-in-out, color 0.5s ease-in-out, top 0.5s ease-in-out, bottom 0.5s ease-in-out, left 0.5s ease-in-out, right 0.5s ease-in-out;
+  font-weight: 600 !important;
+  color: #E55A2B !important;
+  text-shadow: none;
   z-index: 10;
-  line-height: 1.4;
+  line-height: 1.3;
 }
 
-/* 강조된 텍스트들의 새로운 위치 */
+/* 강조된 텍스트들의 새로운 위치 - 모든 방향에서 균일한 거리 */
 .feature-text.emphasized.text-top {
-  top: 0% !important; /* 더 위로 이동 */
+  top: -11% !important; /* 점에서 균일한 거리 */
   left: 50% !important;
+  transform: translateX(-50%);
 }
 
 .feature-text.emphasized.text-top-right {
-  top: 35% !important; /* 살짝 위로 */
-  right: -60% !important; /* 더 바깥으로 */
+  top: 29% !important; /* 살짝 위로 */
+  right: -60% !important; /* 점에서 균일한 거리 */
 }
 
 .feature-text.emphasized.text-bottom-right {
-  bottom: 5% !important; /* 더 아래로 */
-  right: -40% !important; /* 더 바깥으로 */
+  bottom: -9% !important; /* 점에서 균일한 거리 */
+  right: -42% !important; /* 점에서 균일한 거리 */
 }
 
 .feature-text.emphasized.text-bottom-left {
-  bottom: 5% !important; /* 더 아래로 */
-  left: -40% !important; /* 더 바깥으로 */
+  bottom: -9% !important; /* 점에서 균일한 거리 */
+  left: -42% !important; /* 점에서 균일한 거리 */
 }
 
 .feature-text.emphasized.text-left {
-  top: 30% !important; /* 살짝 위로 */
-  left: -40% !important; /* 더 바깥으로 */
+  top: 29% !important; /* 살짝 위로 */
+  left: -42% !important; /* 점에서 균일한 거리 */
 }
 
 /* 강조되지 않은 텍스트 스타일 (다른 텍스트가 강조될 때) */
 .feature-text.dimmed {
   font-size: 20px !important;
   font-weight: 400 !important;
-  opacity: 0.7;
-  transition: font-size 0.5s ease-in-out, font-weight 0.5s ease-in-out, opacity 0.5s ease-in-out, top 0.5s ease-in-out, bottom 0.5s ease-in-out, left 0.5s ease-in-out, right 0.5s ease-in-out;
+  z-index: 5;
 }
 
 /* 비강조 텍스트들의 새로운 위치 (더 안쪽으로 이동) */
 .feature-text.dimmed.text-top {
-  top: 10% !important; /* 아래로 이동 */
+  top: 7% !important; /* 아래로 이동 */
   left: 50% !important;
+  transform: translateX(-50%);
 }
 
 .feature-text.dimmed.text-top-right {
-  top: 40% !important; /* 아래로 */
-  right: -12% !important; /* 안쪽으로 */
+  top: 37% !important; /* 아래로 */
+  right: -16% !important; /* 안쪽으로 */
 }
 
 .feature-text.dimmed.text-bottom-right {
-  bottom: 16% !important; /* 위로 */
-  right: -4% !important; /* 안쪽으로 */
+  bottom: 13% !important; /* 위로 */
+  right: -6% !important; /* 안쪽으로 */
 }
 
 .feature-text.dimmed.text-bottom-left {
-  bottom: 15% !important; /* 위로 */
-  left: 2% !important; /* 안쪽으로 */
+  bottom: 13% !important; /* 위로 */
+  left: -6% !important; /* 안쪽으로 */
 }
 
 .feature-text.dimmed.text-left {
-  top: 40% !important; /* 아래로 */
-  left: -8% !important; /* 안쪽으로 */
+  top: 37% !important; /* 아래로 */
+  left: -12% !important; /* 안쪽으로 */
 }
 
 /* 원형 배경 */
@@ -967,13 +1090,15 @@ export default {
   position: absolute;
   width: 240%;
   height: 240%;
-  border: 1px solid #E55A2B;
+  background: radial-gradient(circle, rgba(255, 107, 53, 0.18) 0%, rgba(255, 107, 53, 0.08) 40%, rgba(255, 255, 255, 0.1) 60%, transparent 75%);
+  border: 1px solid rgba(229, 90, 43, 0.3);
   border-radius: 50%;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 1;
-  transition: transform 0.5s ease-in-out;
+  transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
 }
 
 /* 축소된 Pentagon */
@@ -1151,8 +1276,9 @@ export default {
   font-size: clamp(14px, 2vw, 20px);
   font-weight: 100;
   color: #000000;
-  margin-top: 0;
+  margin-top: 8px;
   margin-bottom: 0;
+  opacity: 0.8;
 }
 
 /* 구분선 */
@@ -1190,13 +1316,13 @@ export default {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  box-shadow: 0px 8px 20px rgba(0, 0, 0, 0.15);
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  box-shadow: 0px 10px 25px rgba(246, 158, 123, 0.3);
+  transition: transform 0.4s ease, box-shadow 0.4s ease;
 }
 
 .step-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0px 12px 30px rgba(0, 0, 0, 0.2);
+  transform: translateY(-8px);
+  box-shadow: 0px 20px 40px rgba(246, 158, 123, 0.4);
 }
 
 
@@ -1239,15 +1365,15 @@ export default {
   font-family: "Pretendard-Light";
   font-size: clamp(12px, 1.5vw, 16px);
   font-weight: 300;
-  color: #ffffff;
-  line-height: 1.4;
-  flex-grow: 1;
-  display: flex;
-  align-items: center;
-  word-wrap: break-word;
-  white-space: normal;
-  text-align: center;
-}
+      color: #ffffff;
+    line-height: 1.4;
+    flex-grow: 1;
+    display: flex;
+    align-items: center;
+    word-wrap: break-word;
+    white-space: normal;
+    text-align: center;
+  }
 
 /* 네 번째 페이지 스타일 */
 .main-content-4 {
@@ -1355,7 +1481,7 @@ export default {
 .testimonial-card {
   background-color: #ffffff;
   border-radius: 12px;
-  box-shadow: -4px 4px 8px 2px rgba(0, 0, 0, 0.1);
+  box-shadow: 0px 8px 20px rgba(0, 0, 0, 0.08);
   width: 100%;
   max-width: 280px;
   height: 280px;
@@ -1366,6 +1492,12 @@ export default {
   padding: 32px 20px;
   box-sizing: border-box;
   position: relative;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.testimonial-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0px 12px 30px rgba(0, 0, 0, 0.12);
 }
 
 .testimonial-icon {
@@ -1462,7 +1594,7 @@ export default {
     align-items: center;
     gap: 30px;
   }
-
+  
   .step-card {
     max-width: 400px;
     min-height: 300px;
@@ -1473,7 +1605,7 @@ export default {
   .divider-line {
     margin: 15px 0 25px 0;
   }
-
+  
   .step-card {
     padding: 25px 15px;
     min-height: 280px;
@@ -1505,17 +1637,17 @@ export default {
   .main-content {
     padding: 70px 40px 0 40px;
   }
-
+  
   .text-wrapper-2,
   .text-wrapper-3 {
     font-size: 60px;
   }
-
+  
   .description {
     font-size: 24px;
     width: 100%;
   }
-
+  
   .main-image {
     width: 500px;
     height: 500px;
@@ -1528,28 +1660,28 @@ export default {
     padding: 60px 20px 0 20px;
     text-align: center;
   }
-
+  
   .text-section {
     padding-right: 0;
     margin-bottom: 40px;
   }
-
+  
   .text-wrapper-2,
   .text-wrapper-3 {
     font-size: 40px;
     white-space: normal;
   }
-
+  
   .description {
     font-size: 20px;
     width: 100%;
   }
-
+  
   .main-image {
     width: 300px;
     height: 300px;
   }
-
+  
   .indicators {
     bottom: 20px;
   }
@@ -1559,49 +1691,49 @@ export default {
   .main-content {
     padding: 50px 15px 0 15px;
   }
-
+  
   .text-wrapper-2,
   .text-wrapper-3 {
     font-size: 32px;
   }
-
+  
   .description {
     font-size: 18px;
   }
-
+  
   .service-button {
     font-size: 16px;
     padding: 14px 28px;
   }
-
+  
   .main-image {
     width: 250px;
     height: 250px;
   }
-
+  
   /* 두 번째 페이지 반응형 */
   .pentagon-container {
     width: 90%;
     height: 400px;
   }
-
+  
   .pentagon {
     width: 200px;
     height: 180px;
   }
-
+  
   .pentagon-title {
     font-size: 16px;
   }
-
+  
   .pentagon-subtitle {
     font-size: 14px;
   }
-
+  
   .feature-text {
     font-size: 14px;
   }
-
+  
   .circle-background {
     width: 350px;
     height: 350px;
@@ -1638,4 +1770,4 @@ export default {
     padding: 10px;
   }
 }
-</style>
+</style> 
