@@ -3,6 +3,14 @@
     <!-- Header Component -->
     <Header :isLoggedIn="isLoggedIn" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
     
+    <!-- Toast Component -->
+    <Toast 
+      v-if="toast.show" 
+      :message="toast.message" 
+      :type="toast.type" 
+      :duration="toast.duration"
+    />
+    
     <!-- Main Content -->
     <div class="main-container">
       <!-- Page Title -->
@@ -275,6 +283,7 @@
 
 <script>
 import Header from './Header.vue'
+import Toast from './Toast.vue'
 import { getUserInfo, getChildren, createChild, updateChild, deleteChild as deleteChildApi, addDetectWord, getDetectWords, getChildDetail, getChildDescriptions, getChildProfileImage, deleteDetectWord  } from '../api/user'
 
 export default {
@@ -286,7 +295,8 @@ export default {
   },
   name: 'ChildInfo',
   components: {
-    Header
+    Header,
+    Toast
   },
   data() {
     return {
@@ -328,7 +338,15 @@ export default {
       
       // 페이지네이션 관련 데이터
       currentPage: 1,
-      itemsPerPage: 3
+      itemsPerPage: 3,
+      
+      // Toast 상태
+      toast: {
+        show: false,
+        message: '',
+        type: 'success',
+        duration: 2000
+      }
     }
   },
   computed: {
@@ -507,7 +525,7 @@ export default {
       this.editingChildId = child.childId
       if (this.editingChildId === undefined || this.editingChildId === null) {
         console.warn('[ChildInfo] editChild called with invalid childId:', child.childId)
-        alert('잘못된 아기 정보입니다. 다시 시도해주세요.')
+        this.showToast('잘못된 아기 정보입니다. 다시 시도해주세요.', 'error')
         return
       }
 
@@ -555,13 +573,13 @@ export default {
         this.showModal = true
       } catch (error) {
         console.error('아기 상세 정보 로드 실패:', error)
-        alert('아기 정보를 불러오는데 실패했습니다.')
+        this.showToast('아기 정보를 불러오는데 실패했습니다.', 'error')
         this.showCardMenu = null
       }
     },
     async deleteChild(childId) {
       if (!childId && childId !== 0) {
-        alert('잘못된 아기 정보입니다. 다시 시도해주세요.')
+        this.showToast('잘못된 아기 정보입니다. 다시 시도해주세요.', 'error')
         return
       }
 
@@ -578,10 +596,10 @@ export default {
           const maxPage = Math.ceil(this.childrenList.length / this.itemsPerPage)
           if (this.currentPage > maxPage) this.currentPage = maxPage
         }
-        alert('아기 정보가 삭제되었습니다!')
+        this.showToast('아기 정보가 삭제되었습니다!', 'success')
       } catch (error) {
         console.error('아기 정보 삭제 실패:', error)
-        alert('아기 정보 삭제에 실패했습니다.')
+        this.showToast('아기 정보 삭제에 실패했습니다.', 'error')
       }
     },
     // 페이지네이션 메서드들
@@ -677,12 +695,12 @@ export default {
     },
     async addKeyword() {
       if (!this.newKeyword.trim()) {
-        alert('감지어를 입력해주세요.');
+        this.showToast('감지어를 입력해주세요.', 'error');
         return;
       }
       
       if (this.selectedKeywords.some(kw => kw.word === this.newKeyword.trim())) {
-        alert('이미 등록된 감지어입니다.');
+        this.showToast('이미 등록된 감지어입니다.', 'error');
         return;
       }
       
@@ -741,7 +759,7 @@ export default {
           errorMessage = '이미 등록된 감지어입니다.';
         }
         
-        alert(errorMessage);
+        this.showToast(errorMessage, 'error');
       }
     },
     async removeKeyword(index) {
@@ -768,30 +786,30 @@ export default {
             // 성공 시 로컬 배열에서 제거
             this.selectedKeywords.splice(index, 1)
             this.detectWordObjects = this.detectWordObjects.filter(obj => obj.detectWordId !== detectWordObject.detectWordId)
-            alert('감지어가 삭제되었습니다.')
+            this.showToast('감지어가 삭제되었습니다.', 'success')
           }
         } catch (error) {
           console.error('감지어 삭제 실패:', error)
-          alert('감지어 삭제에 실패했습니다.')
+          this.showToast('감지어 삭제에 실패했습니다.', 'error')
         }
       } else {
         // detectWordId가 없는 경우 (새로 추가된 키워드 등) 로컬에서만 제거
         if (confirm('정말로 이 감지어를 삭제하시겠습니까?')) {
           this.selectedKeywords.splice(index, 1)
           this.detectWordObjects = this.detectWordObjects.filter(obj => obj.word !== keywordWord)
-          alert('감지어가 삭제되었습니다.')
+          this.showToast('감지어가 삭제되었습니다.', 'success')
         }
       }
     },
     async saveChildInfo() {
       // 필수 필드 검증
       if (!this.childInfo.childName.trim()) {
-        alert('아이 이름을 입력해주세요.')
+        this.showToast('아이 이름을 입력해주세요.', 'error')
         return
       }
       
       if (!this.deviceInfo.wakeWord.trim()) {
-        alert('시동어를 입력해주세요.')
+        this.showToast('시동어를 입력해주세요.', 'error')
         return
       }
       
@@ -822,7 +840,7 @@ export default {
           
           await updateChild(this.editingChildId, updateData)
           await this.loadChildren()
-          alert('아기 정보가 수정되었습니다!')
+          this.showToast('아기 정보가 수정되었습니다!', 'success')
           
         } else {
           // 등록 모드: 서버가 @ModelAttribute를 사용하므로 항상 multipart/form-data 로 전송
@@ -852,11 +870,11 @@ export default {
             if (this.profileImageFile) {
               const allowed = ['image/jpeg', 'image/png', 'image/webp']
               if (!allowed.includes(this.profileImageFile.type)) {
-                alert('이미지는 JPG, PNG, WEBP 형식만 업로드 가능합니다.')
+                this.showToast('이미지는 JPG, PNG, WEBP 형식만 업로드 가능합니다.', 'error')
                 return
               }
               if (this.profileImageFile.size > 5 * 1024 * 1024) {
-                alert('이미지 크기는 5MB 이하만 업로드 가능합니다.')
+                this.showToast('이미지 크기는 5MB 이하만 업로드 가능합니다.', 'error')
                 return
               }
               fd.append('file', this.profileImageFile)
@@ -883,7 +901,7 @@ export default {
           
           await this.loadChildren()
           this.hasChildInfo = true
-          alert('아기 정보가 저장되었습니다!')
+          this.showToast('아기 정보가 저장되었습니다!', 'success')
         }
         
         this.closeModal()
@@ -905,10 +923,23 @@ export default {
           errorMessage = '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
         }
         
-        alert(errorMessage)
+        this.showToast(errorMessage, 'error')
       } finally {
         this.isSaving = false
       }
+    },
+    showToast(message, type = 'success', duration = 3000) {
+      this.toast = {
+        show: true,
+        message,
+        type,
+        duration
+      }
+      
+      // Toast가 사라진 후 상태 초기화
+      setTimeout(() => {
+        this.toast.show = false
+      }, duration + 100) // 애니메이션 시간 고려
     }
   }
 }

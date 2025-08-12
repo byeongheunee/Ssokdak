@@ -3,6 +3,14 @@
     <!-- Header Component -->
     <Header :isLoggedIn="false" @navigate="handleNavigation" @login="handleLogin" @signup="handleSignup" />
     
+    <!-- Toast Component -->
+    <Toast 
+      v-if="toast.show" 
+      :message="toast.message" 
+      :type="toast.type" 
+      :duration="toast.duration"
+    />
+    
     <!-- Login Content -->
     <div class="login-content">
              <!-- Logo Section -->
@@ -57,12 +65,14 @@
 
 <script>
 import Header from './Header.vue'
+import Toast from './Toast.vue'
 import { login } from '../api/user'
 
 export default {
   name: 'LoginPage',
   components: {
-    Header
+    Header,
+    Toast
   },
   data() {
     return {
@@ -70,7 +80,14 @@ export default {
         email: '',
         password: ''
       },
-      isLoading: false
+      isLoading: false,
+      // Toast 상태
+      toast: {
+        show: false,
+        message: '',
+        type: 'success',
+        duration: 3000
+      }
     }
   },
   methods: {
@@ -90,23 +107,27 @@ export default {
       if (this.loginData.email && this.loginData.password) {
         this.isLoading = true
         try {
-          console.log('로그인 시도:', this.loginData)
+
           
           const response = await login({
             email: this.loginData.email,
             password: this.loginData.password
           })
           
-          console.log('로그인 성공:', response.data)
+
           
           // 토큰 저장
           if (response.data.accessToken) {
             localStorage.setItem('accessToken', response.data.accessToken)
             localStorage.setItem('refreshToken', response.data.refreshToken)
             
-            alert('로그인에 성공했습니다!')
-            this.$emit('login-success')
-            // this.$emit('navigate-to-main', 0)
+            this.showToast('로그인에 성공했습니다!', 'success')
+            
+            // Toast 표시 후 잠시 대기 후 페이지 이동
+            setTimeout(() => {
+              this.$emit('login-success')
+              this.$emit('navigate-to-main', 0)
+            }, 500) // 0.5초 후 이동
           }
         } catch (error) {
           console.error('로그인 실패:', error)
@@ -120,7 +141,7 @@ export default {
             errorMessage = '존재하지 않는 사용자입니다.'
           }
           
-          alert(errorMessage)
+          this.showToast(errorMessage, 'error')
         } finally {
           this.isLoading = false
         }
@@ -133,12 +154,25 @@ export default {
     findId() {
       // 아이디 찾기 기능
       console.log('아이디 찾기')
-      alert('아이디 찾기 기능은 아직 구현되지 않았습니다.')
+      this.showToast('아이디 찾기 기능은 아직 구현되지 않았습니다.', 'info')
     },
     findPassword() {
       // 비밀번호 찾기 기능
       console.log('비밀번호 찾기')
-      alert('비밀번호 찾기 기능은 아직 구현되지 않았습니다.')
+      this.showToast('비밀번호 찾기 기능은 아직 구현되지 않았습니다.', 'info')
+    },
+    showToast(message, type = 'success', duration = 3000) {
+      this.toast = {
+        show: true,
+        message,
+        type,
+        duration
+      }
+      
+      // Toast가 사라진 후 상태 초기화
+      setTimeout(() => {
+        this.toast.show = false
+      }, duration + 100) // 애니메이션 시간 고려
     }
   }
 }

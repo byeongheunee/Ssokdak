@@ -325,7 +325,6 @@ export default {
     },
     handlePageNavigation(pageName) {
       // 로그인 후 페이지 네비게이션 처리
-      console.log('MainPage에서 네비게이션 이벤트 발생:', pageName)
       this.$emit('navigateToPage', pageName)
     },
     handleServiceStart() {
@@ -340,7 +339,6 @@ export default {
     },
     handleLogout() {
       // 로그아웃 이벤트 처리
-      console.log('MainPage에서 로그아웃 이벤트 발생')
       this.$emit('logout')
     },
     scrollToPage(pageIndex) {

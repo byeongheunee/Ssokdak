@@ -1,7 +1,15 @@
 <template>
     <div class='settings-page'>
     <!-- Header Component -->
-    <Header :isLoggedIn="true" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
+    <Header :isLoggedIn="true" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
+    
+    <!-- Toast Component -->
+    <Toast 
+      v-if="toast.show" 
+      :message="toast.message" 
+      :type="toast.type" 
+      :duration="toast.duration"
+    />
     
     <!-- Main Content -->
     <div class="settings-content">
@@ -63,6 +71,7 @@
 
 <script>
 import Header from './Header.vue'
+import Toast from './Toast.vue'
 import ToggleItem from './ToggleItem.vue'
 import UserInfoForm from './UserInfoForm.vue'
 import PasswordChangeForm from './PasswordChangeForm.vue'
@@ -76,6 +85,7 @@ export default {
     emits: ["navigateToPage", "updateLoginState"], // App.vue로 이벤트 전달
     components: {
         Header,
+        Toast,
         ToggleItem,
         UserInfoForm,
         PasswordChangeForm,
@@ -87,7 +97,14 @@ export default {
     data() {
         return {
             userName: "",
-            userInfo: null
+            userInfo: null,
+            // Toast 상태
+            toast: {
+                show: false,
+                message: '',
+                type: 'success',
+                duration: 3000
+            }
         }
     },
     async mounted() {
@@ -147,7 +164,7 @@ export default {
                 // API 미연결
                 console.log("회원 탈퇴 API 호출");
 
-                alert("회원 탈퇴가 완료되었습니다.");
+                this.showToast("회원 탈퇴가 완료되었습니다.", "success");
 
                 // ✅ 로그아웃 처리
                 localStorage.removeItem("accessToken");
@@ -161,9 +178,26 @@ export default {
                  
             } catch (err) {
                 console.error("회원 탈퇴 실패:", err)
-                alert("회원 탈퇴 처리 중 오류가 발생하였습니다.")
+                this.showToast("회원 탈퇴 처리 중 오류가 발생하였습니다.", "error")
             }
         },
+        handleLogout() {
+            // 로그아웃 이벤트를 App.vue로 전달
+            this.$emit('logout')
+        },
+        showToast(message, type = 'success', duration = 3000) {
+            this.toast = {
+                show: true,
+                message,
+                type,
+                duration
+            }
+            
+            // Toast가 사라진 후 상태 초기화
+            setTimeout(() => {
+                this.toast.show = false
+            }, duration + 100) // 애니메이션 시간 고려
+        }
     }
 }
 </script>
