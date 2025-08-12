@@ -3,9 +3,11 @@ package com.ssafy.ssokdak.device.service;
 import com.ssafy.ssokdak.child.entity.AudioClip;
 import com.ssafy.ssokdak.child.entity.Child;
 import com.ssafy.ssokdak.child.entity.Conversation;
+import com.ssafy.ssokdak.child.entity.DetectWord;
 import com.ssafy.ssokdak.child.repository.AudioClipRepository;
 import com.ssafy.ssokdak.child.repository.ChildRepository;
 import com.ssafy.ssokdak.child.repository.ConversationRepository;
+import com.ssafy.ssokdak.child.repository.DetectWordRepository;
 import com.ssafy.ssokdak.child.service.ChatGPTService;
 import com.ssafy.ssokdak.device.dto.ConversationJsonRequest;
 import com.ssafy.ssokdak.device.dto.ConversationUploadResponse;
@@ -18,10 +20,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.file.Paths;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -34,6 +40,13 @@ public class DeviceService {
     private final AudioClipRepository audioClipRepo;
     private final DeviceRepository deviceRepo;
     private final ChatGPTService chatGPTService;
+    private final DetectWordRepository detectWordRepo;
+
+    // 파일명 패턴
+    private static final Pattern POINT_WAV =
+            Pattern.compile("^(\\d{8})_(\\d{6})\\.wav$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RANGE_WAV =
+            Pattern.compile("^(\\d{8})_(\\d{6})_(\\d{6})\\.wav$", Pattern.CASE_INSENSITIVE);
 
     // ---------------- 1) 기기 설명 조회 ----------------
     @Transactional(readOnly = true)
@@ -55,8 +68,15 @@ public class DeviceService {
             }
         }
 
-        // TODO: 필요 시 실제 타깃 워드로 교체
-        List<String> targetWords = new ArrayList<>();
+
+        List<String> targetWords = detectWordRepo.findByChild(child).stream()
+                .map(DetectWord::getWord)
+                .filter(w -> w != null && !w.isBlank())
+                .map(String::trim)
+                .distinct()
+                .collect(Collectors.toList());
+        
+
 
         String voiceType = deviceRepo.findBySerial(serial)
                 .map(Device::getVoiceType)
@@ -66,7 +86,7 @@ public class DeviceService {
         return new DescriptionPayload(info, wakewords, targetWords, voiceType);
     }
 
-    // ---------------- 2) 오디오 업로드 (파일만 저장) ----------------
+    // ---------------- 2) 오디오 업로드 ----------------
     @Transactional
     public String uploadAudio(String serial, MultipartFile audioFile) {
         if (isBlank(serial)) throw new IllegalArgumentException("serial 값을 입력하세요.");
@@ -75,8 +95,8 @@ public class DeviceService {
         if (original == null || !original.toLowerCase(Locale.ROOT).endsWith(".wav")) {
             throw new IllegalArgumentException("지원하지 않는 파일 형식입니다. (.wav)");
         }
-        String key = storage.pathForRecord(serial, original); // yyyyMMdd 폴더
-        return storage.save(key, audioFile);                  // 절대경로 문자열 반환
+        String key = storage.pathForRecord(serial, original);
+        return storage.save(key, audioFile);
     }
 
     // ---------------- 3) 대화/감정 JSON 업로드 ----------------
@@ -87,7 +107,6 @@ public class DeviceService {
 
         Long childId = resolveChildIdBySerial(serial);
 
-        // chat_logs 집계
         ChatAgg agg = aggregateChatLogs(req.getChatLogs());
 
         Conversation c = new Conversation();
@@ -107,14 +126,13 @@ public class DeviceService {
                         ? Collections.emptyMap()
                         : req.getEmotion().getScores();
 
-        c.setJoyScore(     toF(scores.get("행복")));
-        c.setFearScore(    toF(scores.get("공포")));
-        c.setSadnessScore( toF(scores.get("슬픔")));
-        c.setAngerScore(   toF(scores.get("분노")));
+        c.setJoyScore(toF(scores.get("행복")));
+        c.setFearScore(toF(scores.get("공포")));
+        c.setSadnessScore(toF(scores.get("슬픔")));
+        c.setAngerScore(toF(scores.get("분노")));
         c.setSurpriseScore(toF(scores.get("놀람")));
-        c.setNeutralScore( toF(scores.get("중립")));
+        c.setNeutralScore(toF(scores.get("중립")));
 
-        // 날짜 결정: emotion.date(yyyyMMdd) > 첫 세션 날짜 > 오늘
         LocalDate date = null;
         if (req.getEmotion() != null && req.getEmotion().getDate() != null) {
             date = parseYyyyMmDd(req.getEmotion().getDate());
@@ -125,25 +143,22 @@ public class DeviceService {
         if (date == null) date = LocalDate.now();
         c.setDate(date);
 
-        // 대화 선저장
-        c.setReportText("(자동 리포트 생성 중)");
-        c = conversationRepo.saveAndFlush(c);
-
-        // 리포트 생성 시도 (실패해도 대화는 유지)
+        String report = "";
         if (!isBlank(agg.transcript)) {
             try {
-                String report = chatGPTService.generateDailyReportFromTranscript(agg.transcript);
-                if (!isBlank(report)) {
-                    c.setReportText(report);
-                    conversationRepo.save(c);
-                }
+                report = chatGPTService.generateDailyReportFromTranscript(agg.transcript);
+                if (isBlank(report)) report = "(리포트 생성 실패)";
             } catch (Exception e) {
                 log.warn("GPT 리포트 생성 실패: {}", e.toString());
+                report = "(리포트 생성 실패)";
             }
         }
+        c.setReportText(report);
 
-        // 위험 세그먼트 저장 (key 저장)
-        saveClipsFromJson(serial, req);
+        c = conversationRepo.save(c);
+
+        // 컨테이너 파일 매칭 방식 저장
+        linkClipsFromJson(serial, c.getConversationId(), req);
 
         return new ConversationUploadResponse(c.getConversationId(), serial);
     }
@@ -160,7 +175,6 @@ public class DeviceService {
         device.setVoiceType(voiceType);
     }
 
-    // ---------------- 공용 ----------------
     @Transactional(readOnly = true)
     public Long resolveChildIdBySerial(String serial) {
         return childRepo.findByDeviceSerialNumber(serial)
@@ -168,7 +182,6 @@ public class DeviceService {
                 .orElseThrow(() -> new IllegalArgumentException("미등록 시리얼입니다: " + serial));
     }
 
-    // ---------------- 내부 DTO ----------------
     @Getter @Setter @AllArgsConstructor @NoArgsConstructor
     public static class DescriptionPayload {
         private String informations;
@@ -177,15 +190,14 @@ public class DeviceService {
         private String voice_type;
     }
 
-    // ---------------- 내부 헬퍼 ----------------
     private static boolean isBlank(String s) { return s == null || s.trim().isEmpty(); }
     private static String nvl(String s, String d) { return s == null ? d : s; }
-    private static String nvlAge(Object birth) { return birth == null ? "-" : "만 6세"; } // TODO 실제 로직
+    private static String nvlAge(Object birth) { return birth == null ? "-" : "만 6세"; }
     private static float toF(Double d) { return d == null ? 0f : d.floatValue(); }
 
     private static LocalDate parseYyyyMmDd(String s) {
         if (isBlank(s)) return null;
-        try { return LocalDate.parse(s, DateTimeFormatter.BASIC_ISO_DATE); } // yyyyMMdd
+        try { return LocalDate.parse(s, DateTimeFormatter.BASIC_ISO_DATE); }
         catch (DateTimeParseException e) { return null; }
     }
 
@@ -233,7 +245,6 @@ public class DeviceService {
     }
 
     private static Session parseSessionKey(String key) {
-        // chat_yyyyMMdd_HHmmss_HHmmss
         if (isBlank(key) || !key.startsWith("chat_")) return null;
         String[] parts = key.substring(5).split("_");
         if (parts.length != 3) return null;
@@ -262,33 +273,86 @@ public class DeviceService {
 
     private static String safe(String s) { return s == null ? "" : s.trim(); }
 
-    private static Long coalesceMs(Long ms, Long sec) {
-        if (ms != null) return ms;
-        if (sec != null) return sec * 1000L;
-        return null;
+    // 컨테이너 파일 매칭 로직
+    private static int hhmmssToSec(String hhmmss) {
+        int hh = Integer.parseInt(hhmmss.substring(0, 2));
+        int mm = Integer.parseInt(hhmmss.substring(2, 4));
+        int ss = Integer.parseInt(hhmmss.substring(4, 6));
+        return hh * 3600 + mm * 60 + ss;
     }
 
-    // critical_segments 저장 (audio_path에는 key 저장)
+    private Optional<String> selectContainerFile(String serial, String pointFileName) {
+        Matcher pm = POINT_WAV.matcher(pointFileName);
+        if (!pm.matches()) return Optional.empty();
+        String date = pm.group(1);
+        int pointSec = hhmmssToSec(pm.group(2));
+
+        for (String fn : storage.listDayRecordFiles(serial, date)) {
+            Matcher rm = RANGE_WAV.matcher(fn);
+            if (!rm.matches()) continue;
+            if (!date.equals(rm.group(1))) continue;
+
+            int startSec = hhmmssToSec(rm.group(2));
+            int endSec   = hhmmssToSec(rm.group(3));
+            if (pointSec >= startSec && pointSec <= endSec) {
+                return Optional.of(fn);
+            }
+        }
+        return Optional.empty();
+    }
+
     @Transactional
-    public void saveClipsFromJson(String serial, ConversationJsonRequest req) {
+    public void linkClipsFromJson(String serial, Long conversationId, ConversationJsonRequest req) {
+        if (req.getCriticalSegments() == null) return;
+
         for (var seg : req.getCriticalSegments()) {
             if (seg == null) continue;
 
-            String fileName = seg.getFile(); // 예: 20250811_102530.wav
-            if (isBlank(fileName)) continue;
+            String raw = seg.getFile();
+            if (isBlank(raw)) continue;
+            String pointName = java.nio.file.Paths.get(raw).getFileName().toString();
 
-            // 파일명 날짜(yyyyMMdd) 규칙으로 key 생성
-            String key = storage.pathForRecord(serial, fileName);
+            // 포인트 파일명 검증: yyyyMMdd_HHmmss.wav
+            java.util.regex.Matcher pm = POINT_WAV.matcher(pointName);
+            if (!pm.matches()) {
+                log.warn("무시: 포인트 파일명 형식 아님 {}", pointName);
+                continue;
+            }
 
-            // 위험어 선택: danger > target > top_emotion > "unknown"
-            String detected = pickDetected(seg);
+            // 같은 날짜 폴더에서 point를 포함하는 컨테이너 파일 찾기
+            java.util.Optional<String> containerOpt = selectContainerFile(serial, pointName);
+            if (containerOpt.isEmpty()) {
+                log.warn("무시: 매칭되는 컨테이너 없음 (serial={}, point={})", serial, pointName);
+                continue;
+            }
+            String containerName = containerOpt.get();
 
-            AudioClip clip = new AudioClip();
+            // 컨테이너에서 start/end 추출: yyyyMMdd_HHmmss_HHmmss.wav
+            java.util.regex.Matcher rm = RANGE_WAV.matcher(containerName);
+            if (!rm.matches()) {
+                log.warn("무시: 컨테이너 파일명 형식 불일치 {}", containerName);
+                continue;
+            }
+            float startSec = hhmmssToSec(rm.group(2));
+            float endSec   = hhmmssToSec(rm.group(3));
+
+            // 규칙 경로 생성 + 존재 확인
+            String key = storage.pathForRecord(serial, containerName); // devices/{serial}/records/{date}/{file}
+            if (!storage.exists(key)) {
+                log.warn("무시: 컨테이너 파일 없음 {}", key);
+                continue;
+            }
+
+            // ✅ serial + audioPath 로 upsert (file_name 사용 금지)
+            AudioClip clip = audioClipRepo.findBySerialAndAudioPath(serial, key)
+                    .orElseGet(AudioClip::new);
+
             clip.setSerial(serial);
-            clip.setAudioPath(key);                 // key만 저장
-            clip.setDetectedWord(detected);
+            clip.setAudioPath(key);                 // NOT NULL
+            clip.setStartTime(startSec);            // nullable OK
+            clip.setEndTime(endSec);                // nullable OK
+            clip.setDetectedWord(pickDetected(seg));// NOT NULL 주의
             clip.setSegmentText(nvl(seg.getText(), ""));
-
             try { clip.setCreatedAt(java.time.LocalDateTime.now()); } catch (Throwable ignore) {}
 
             audioClipRepo.save(clip);
@@ -296,7 +360,6 @@ public class DeviceService {
     }
 
 
-    // detectedWord 선택: 위험어 > 타깃어 > top_emotion > "unknown"
     private static String pickDetected(ConversationJsonRequest.CriticalSegment seg) {
         String w = firstKeyword(seg.getDangerKeywords());
         if (!isBlank(w)) return w;

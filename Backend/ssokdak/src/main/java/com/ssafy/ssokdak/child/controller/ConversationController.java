@@ -34,7 +34,7 @@ public class ConversationController {
             @PathVariable @DateTimeFormat(pattern = "yyyyMMdd") LocalDate date
     ) {
         Conversation conversation = conversationService.getDailyReport(childId, date);
-        List<AudioClip> clips = conversationService.getAudioClipsByDate(date);
+        List<AudioClip> clips = conversationService.getAudioClipsByDate(childId, date);
         return buildReportResponse(conversation, clips);
     }
 
@@ -46,7 +46,7 @@ public class ConversationController {
     @GetMapping("/{childId}/date-latest")
     public ConversationReportResponse getLatestReport(@PathVariable Long childId) {
         Conversation conversation = conversationService.getLatestReport(childId);
-        List<AudioClip> clips = conversationService.getAudioClipsByDate(conversation.getDate());
+        List<AudioClip> clips = conversationService.getAudioClipsByDate(childId, conversation.getDate());
         return buildReportResponse(conversation, clips);
     }
 
