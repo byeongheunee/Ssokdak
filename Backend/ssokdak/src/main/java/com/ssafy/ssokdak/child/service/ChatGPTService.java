@@ -41,10 +41,9 @@ public class ChatGPTService {
             반드시 한국어로, 따뜻하고 실용적인 톤으로 작성하세요.
             과도한 의학적 진단이나 낙인 표현은 피하고, 구체적이고 실행 가능한 조언을 제공합니다.
             보고서는 다음 4개 섹션을 포함하는 자연문 텍스트로 작성하세요:
-            1) 오늘의 핵심 요약
-            2) 대화에서 관찰된 패턴/신호
-            3) 정서적 상태에 대한 해석(추정)
-            4) 보호자를 위한 실천 팁(2~4개, 짧고 실행 가능하게)
+            1) 오늘의 하이라이트
+            2) 대화 패턴 분석
+            3) 추천 육아 방향(2~4개, 짧고 실행 가능하게)
             """;
 
         final String userPrompt = """
@@ -81,7 +80,7 @@ public class ChatGPTService {
             if (choices == null || choices.isEmpty()) {
                 throw new IllegalStateException("choices 비어있음");
             }
-            Map<?, ?> first = (Map<?, ?>) choices.get(0);
+            Map<?, ?> first = (Map<?, ?>) choices.getFirst();
             Map<?, ?> message = (Map<?, ?>) first.get("message");
             Object content = message.get("content");
             return content == null ? "" : content.toString().trim();

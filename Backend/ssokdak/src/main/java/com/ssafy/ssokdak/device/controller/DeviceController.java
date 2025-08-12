@@ -148,21 +148,13 @@ public class DeviceController {
             }
 
     )
-    @PostMapping(
-            value = "/conversation",
-            consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE
-    )
+    @PostMapping(value = "/conversation", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ConversationUploadResponse> uploadConversation(
             @RequestParam String serial,
-            @Valid @RequestBody ConversationJsonRequest request,
-            BindingResult br
+            @Valid @RequestBody ConversationJsonRequest request
     ) {
-        if (br.hasErrors()) {
-            return ResponseEntity.badRequest().build();
-        }
         Long childId = deviceService.resolveChildIdBySerial(serial);
-        ConversationUploadResponse res = deviceService.handleConversationJson(serial, childId, request);
+        var res = deviceService.handleConversationJson(serial, childId, request);
         return ResponseEntity.ok(res);
     }
 

@@ -2,6 +2,7 @@ package com.ssafy.ssokdak.device.dto;
 
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -11,14 +12,15 @@ import java.util.List;
 import java.util.Map;
 
 @Data
-@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class) // 전역 설정이 있어도 안전빵
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public class ConversationJsonRequest {
 
-    @NotNull
-    private Map<String, List<ChatMessage>> chatLogs;
 
     @NotNull
-    private List<CriticalSegment> criticalSegments;
+    private Map<String, @Valid List<@Valid ChatMessage>> chatLogs;
+
+    @NotNull
+    private List<@Valid CriticalSegment> criticalSegments;
 
     @NotNull
     private EmotionSummary emotion;
@@ -26,6 +28,7 @@ public class ConversationJsonRequest {
     @Data
     public static class ChatMessage {
         @Pattern(regexp = "^(user|bot)$") // 앵커 추가
+        @NotBlank(message = "role is required")
         private String role;
 
         @NotBlank
@@ -33,6 +36,7 @@ public class ConversationJsonRequest {
     }
 
     @Data
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class CriticalSegment {
         private String timestamp;                 // "2025-08-08T08:55:19.471037"
         private String file;                      // "20250808_173900.wav"
@@ -49,6 +53,7 @@ public class ConversationJsonRequest {
     }
 
     @Data
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class EmotionSummary {
         @NotBlank
         private String date;          // yyyyMMdd

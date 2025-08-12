@@ -20,6 +20,7 @@ public class LocalStorage implements StoragePort {
 
     @Override
     public String save(String key, MultipartFile file) {
+
         try {
             Path p = resolveSafe(base, key);
             Files.createDirectories(p.getParent());
