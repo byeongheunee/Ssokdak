@@ -31,7 +31,7 @@
           
           <!-- 로그인 상태 네비게이션 -->
           <template v-else>
-            <a href="#" class="nav-link" @click.prevent="navigateToPage('main')">메인페이지</a>
+            <!-- <a href="#" class="nav-link" @click.prevent="navigateToPage('main')">메인페이지</a> -->
             <a href="#" class="nav-link" @click.prevent="navigateToPage('childInfo')">자녀 정보</a>
           </template>
         </nav>

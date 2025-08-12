@@ -61,6 +61,11 @@ export function updateUserInfo(userData) {
   return api.put('/api/users/me', userData);
 }
 
+// 사용자 탈퇴
+export function deleteUser() {
+  return api.delete('/api/users/me');
+}
+
 // 비밀번호 변경
 export function changePassword(passwordData) {
   return api.put('/api/users/me/password', passwordData);
