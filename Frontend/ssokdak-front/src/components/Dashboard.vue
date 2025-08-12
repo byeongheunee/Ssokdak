@@ -163,17 +163,54 @@
       </div>
     </template>
   </div>
+
+  <!-- Toast Component -->
+  <Toast 
+    v-if="toast.show" 
+    :message="toast.message" 
+    :type="toast.type" 
+    :duration="toast.duration"
+  />
+
+  <!-- Confirm Modal -->
+  <Teleport to="body">
+    <div v-if="showConfirmModal" class="confirm-overlay" @click.self="cancelConfirm">
+      <div class="confirm-modal-container">
+        <!-- 모달 헤더 -->
+        <div class="confirm-header">
+          <h3 class="confirm-title">{{ confirmModal.title }}</h3>
+        </div>
+        
+        <!-- 모달 내용 -->
+        <div class="confirm-body">
+          <p class="confirm-message">{{ confirmModal.message }}</p>
+        </div>
+        
+        <!-- 모달 푸터 -->
+        <div class="confirm-footer">
+          <button @click="cancelConfirm" class="confirm-btn cancel">
+            {{ confirmModal.cancelText }}
+          </button>
+          <button @click="executeConfirm" class="confirm-btn confirm">
+            {{ confirmModal.confirmText }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <script>
 import { ref, onMounted } from 'vue';
 import Header from './Header.vue';
+import Toast from './Toast.vue';
 import { getUserInfo, getChildDetail, getDetectWords, getChildReport, getLatestChildReport, getChildReportDates } from '../api/user.js';
 
 export default {
   name: 'Dashboard',
   components: {
-    Header
+    Header,
+    Toast
   },
   props: {
     isLoggedIn: {
@@ -209,6 +246,25 @@ export default {
       
        // 감정 상태 데이터    {angry, sad, happy, surprised, neutral, anxious}
        emotionData: {},
+       
+       // Toast 상태
+       toast: {
+         show: false,
+         message: '',
+         type: 'success',
+         duration: 2000
+       },
+       
+       // 확인 모달 관련 데이터
+       showConfirmModal: false,
+       confirmModal: {
+         title: '',
+         message: '',
+         confirmText: '확인',
+         cancelText: '취소',
+         onConfirm: null,
+         onCancel: null
+       }
     }
   },
   computed: {
@@ -403,18 +459,24 @@ export default {
     },
     
     deleteRecord(record) {
-      if (confirm(`${record.time} 녹음 기록을 삭제하시겠습니까?`)) {
-        console.log('녹음 기록 삭제:', record);
-        
-        // 로컬 데이터에서 제거 (임시)
-        const index = this.dailyRecords.findIndex(r => r.id === record.id);
-        if (index !== -1) {
-          this.dailyRecords.splice(index, 1);
-        }
-        
-        // TODO: 백엔드 API 호출하여 실제 DB에서 삭제
-        // this.deleteRecordFromDB(record.id);
-      }
+      this.showConfirm(
+        '녹음 기록 삭제',
+        `${record.time} 녹음 기록을 정말로 삭제하시겠습니까?`,
+        () => {
+          console.log('녹음 기록 삭제:', record);
+          
+          // 로컬 데이터에서 제거 (임시)
+          const index = this.dailyRecords.findIndex(r => r.id === record.id);
+          if (index !== -1) {
+            this.dailyRecords.splice(index, 1);
+            this.showToast('녹음 기록이 삭제되었습니다.', 'success');
+          }
+          
+          // TODO: 백엔드 API 호출하여 실제 DB에서 삭제
+          // this.deleteRecordFromDB(record.id);
+        },
+        '삭제'
+      );
     },
     
     previousMonth() {
@@ -532,6 +594,60 @@ export default {
      
      getTotalEmotion() {
        return Object.values(this.emotionData).reduce((a, b) => a + b, 0);
+     },
+     
+     // 토스트 관련 메서드
+     showToast(message, type = 'success', duration = 3000) {
+       this.toast = {
+         show: true,
+         message,
+         type,
+         duration
+       }
+       
+       // Toast가 사라진 후 상태 초기화
+       setTimeout(() => {
+         this.toast.show = false
+       }, duration + 100) // 애니메이션 시간 고려
+     },
+     
+     // 확인 모달 관련 메서드
+     showConfirm(title, message, onConfirm, confirmText = '확인', cancelText = '취소') {
+       this.confirmModal = {
+         title,
+         message,
+         confirmText,
+         cancelText,
+         onConfirm,
+         onCancel: null
+       };
+       this.showConfirmModal = true;
+     },
+     
+     executeConfirm() {
+       if (this.confirmModal.onConfirm) {
+         this.confirmModal.onConfirm();
+       }
+       this.closeConfirm();
+     },
+     
+     cancelConfirm() {
+       if (this.confirmModal.onCancel) {
+         this.confirmModal.onCancel();
+       }
+       this.closeConfirm();
+     },
+     
+     closeConfirm() {
+       this.showConfirmModal = false;
+       this.confirmModal = {
+         title: '',
+         message: '',
+         confirmText: '확인',
+         cancelText: '취소',
+         onConfirm: null,
+         onCancel: null
+       };
      }
   }
 }
@@ -1121,6 +1237,148 @@ export default {
     padding-top: calc(12vh + 4px); /* 작은 화면에서 헤더 높이 조정 */
     gap: 8px;
     max-width: 100vw;
+  }
+}
+
+/* Confirm Modal Styles */
+.confirm-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10000;
+  backdrop-filter: blur(4px);
+}
+
+.confirm-modal-container {
+  background: #FFFFFF;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  width: 400px;
+  max-width: 90vw;
+  overflow: hidden;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  animation: confirmModalSlide 0.3s ease-out;
+}
+
+@keyframes confirmModalSlide {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.confirm-header {
+  padding: 24px 24px 0px 24px;
+  text-align: center;
+}
+
+.confirm-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #07294E;
+  margin: 0;
+  margin-bottom: 8px;
+}
+
+.confirm-body {
+  padding: 16px 24px 24px 24px;
+  text-align: center;
+}
+
+.confirm-message {
+  font-size: 16px;
+  color: #333;
+  line-height: 1.5;
+  margin: 0;
+  word-break: keep-all;
+  white-space: pre-line;
+}
+
+.confirm-footer {
+  background: #F8F9FA;
+  padding: 16px 24px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  border-top: 1px solid #E5E5E5;
+}
+
+.confirm-btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  min-width: 70px;
+}
+
+.confirm-btn.cancel {
+  background: #E5E5E5;
+  color: #666;
+}
+
+.confirm-btn.cancel:hover {
+  background: #D0D0D0;
+  color: #333;
+  transform: translateY(-1px);
+}
+
+.confirm-btn.confirm {
+  background: #E74C3C;
+  color: white;
+  box-shadow: 0 2px 8px rgba(231, 76, 60, 0.2);
+}
+
+.confirm-btn.confirm:hover {
+  background: #C0392B;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(231, 76, 60, 0.3);
+}
+
+/* Confirm Modal Responsive */
+@media (max-width: 480px) {
+  .confirm-modal-container {
+    width: 320px;
+  }
+  
+  .confirm-header {
+    padding: 20px 20px 0px 20px;
+  }
+  
+  .confirm-title {
+    font-size: 18px;
+  }
+  
+  .confirm-body {
+    padding: 14px 20px 20px 20px;
+  }
+  
+  .confirm-message {
+    font-size: 15px;
+  }
+  
+  .confirm-footer {
+    padding: 14px 20px;
+    gap: 10px;
+  }
+  
+  .confirm-btn {
+    font-size: 13px;
+    padding: 8px 16px;
+    min-width: 60px;
   }
 }
 </style>
