@@ -199,3 +199,24 @@ export function getChildProfileImage(childId) {
   });
 }
 
+// 기기 정보 조회
+export function getDeviceInfo(serialNumber) {
+  assertValidId(serialNumber, 'serialNumber')
+  const token = localStorage.getItem('accessToken')
+  return api.get(`/api/device/descriptions?$${serialNumber}`, {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
+}
+
+// 기기 목소리 타입 변경
+export function changeDeviceVoice(serialNumber, voiceType) {
+  assertValidId(serialNumber, 'serialNumber');
+  const token = localStorage.getItem('accessToken');
+  return api.patch(`/api/device/${serialNumber}/voice-type`, { voiceType }, {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  })
+}

@@ -1,5 +1,5 @@
 <template>
-  <form class="user-info-form" @submit.prevent="handleSubmit">
+  <form class="user-info-form" @submit.prevent="handleSubmit" v-if="userInfo">
     <!-- 이메일 (readonly) -->
     <div class="input-group">
       <label class="input-label">이메일</label>
@@ -77,6 +77,12 @@ export default {
   components: {
     Toast
   },
+  props: {
+    user: {
+      type: Object,
+      default: null
+    }
+  },
   data() {
     return {
       userInfo: {
@@ -99,32 +105,29 @@ export default {
     }
   },
   mounted() {
-    this.fetchUserInfo()
+    this.initFromProps()
+  },
+  watch: {
+    user: {
+      handler(newUser) {
+        if (newUser) {
+          this.initFromProps()
+        }
+      },
+      immediate: false
+    }
   },
   methods: {
-    async fetchUserInfo() {
-      try {
-        
-        // 임시 데이터 (API 연결 전)
-        const data = {
-          nickname: '사용자',
-          email: 'user@example.com',
-          promo: {
-            phone: false,
-            email: false
-          }
+    initFromProps() {
+      if (!this.user) return
+      const data = this.user
+      this.userInfo = {
+        name: data.name || '',
+        email: data.email || '',
+        promo: {
+          phone: data?.promo?.phone || false,
+          email: data?.promo?.email || false
         }
-
-        this.userInfo = {
-          name: data.nickname,
-          email: data.email,
-          promo: {
-            phone: data.promo?.phone || false,
-            email: data.promo?.email || false
-          }
-        }
-      } catch (err) {
-        console.error("사용자 정보 불러오기 실패:", err)
       }
     },
     handlePhoneConsent() {

@@ -94,8 +94,9 @@
 </template>
 
 <script>
-import axios from 'axios';
 import Toast from './Toast.vue';
+import { getChildren, getChildDetail, addDetectWord, getDetectWords, deleteDetectWord, getDeviceInfo, changeDeviceVoice } from '../api/user'
+
 
 export default {
     name: "DeviceChangeForm",
@@ -105,19 +106,20 @@ export default {
     data() {
         return {
             // 테스트(false) / 실서비스(true) 전환
-            apiEnabled: false,
+            apiEnabled: true,
 
             children: [],    // { childId, childName }
             voiceOptions: [
-                { label: "남자 목소리", value: "male" },
-                { label: "여자 목소리", value: "female" },
+                { label: "남자 목소리", value: "A" },
+                { label: "여자 목소리", value: "D" },
             ],
             // 샘플 미리듣기(테스트 모드 : /public/audio 경로 권장)
             voiceSamples: {
-                male: "https://www.ssokdak.site/audio/A.wav",
-                female: "https://www.ssokdak.site/audio/D.wav",
+                male: import.meta.env.VITE_API_BASE_URL + "/audio/A.wav",
+                female: import.meta.env.VITE_API_BASE_URL + "/audio/D.wav",
             },
             deviceInfo: {
+                serialNumber: "",
                 voice: "",    
                 detectWord: [],    // {detectWordId, word}
                 childName: "",
@@ -138,7 +140,8 @@ export default {
     async created() {
         if (this.apiEnabled) {
             try {
-                const res = axios.get("/api/children");
+                const res = await getChildren();
+                console.log("자녀 목록 로드 성공:", res.data)
                 this.children = res.data.map((item) => ({
                     childId: item.childId,
                     childName: item.childName
@@ -166,13 +169,26 @@ export default {
             if (this.apiEnabled) {
                 try {
                     // 해당 아이 기기 설정 중 감지어 불러오기
-                    const res = await axios.get(`/api/children/${child.childId}/detect-words`)
+                    const res = await getDetectWords(child.childId);
                     // 응답 : {detectWordId, word}
                     this.deviceInfo.detectWord = res.data || [];
+                    console.log("감지어 로드 성공:", this.deviceInfo.detectWord);
+                    console.log("감지어 개수:", this.deviceInfo.detectWord.length);
 
                     // 현재 목소리 불러오기 엔드포인트가 있다면 같이 세팅
-                    const voiceRes = await axios.get(`/api/children/${child.childId}/voice`);
-                    this.deviceInfo.voice = voiceRes.data.voice;
+                    const childInfo = await getChildDetail(this.deviceInfo.childId);
+                    console.log("아이 상세 정보 로드 성공:", childInfo.data);
+
+                    // 기기 시리얼넘버 가져오기
+                    const deviceSerialNumber = childInfo.data.deviceSerialNumber;
+                    this.deviceInfo.serialNumber = deviceSerialNumber;
+                    console.log("기기 시리얼넘버:", deviceSerialNumber);
+
+                    const deviceInfo = await getDeviceInfo(this.deviceInfo.serialNumber);
+                    console.log("기기 정보 로드 성공:", deviceInfo.data);
+                    this.deviceInfo.voice = deviceInfo.data.voice_type;
+                    console.log("기기 목소리 타입:", this.deviceInfo.voice);
+
                 } catch (err) {
                     console.error("아이 데이터 불러오기 실패:", err);
                     this.deviceInfo.detectWord = [];
@@ -185,10 +201,10 @@ export default {
                         { detectWordId: 11, word: "위험" },
                         { detectWordId: 12, word: "아파" },
                     ];
-                    this.deviceInfo.voice = "boy";
+                    this.deviceInfo.voice = "A";
                 } else if (child.childId === 2) {
                     this.deviceInfo.detectWord = [{ detectWordId: 21, word: "그만" }];
-                    this.deviceInfo.voice = "girl";
+                    this.deviceInfo.voice = "D";
                 } else {
                     this.deviceInfo.detectWord = [];
                     this.deviceInfo.voice = "";
@@ -246,12 +262,10 @@ export default {
                 try {
                     this.savingVoice = true;
                     // API 호출
-                    await axios.put(`/api/children/${this.deviceInfo.childId}/voice`, {
-                        voice: voice.value
-                    });
+                    await changeDeviceVoice(this.deviceInfo.serialNumber, voice.value);
                     console.log(`[VOICE CHANGE] API 성공: ${voice.value}`);
                     // API 성공 시 추가 토스트 (선택사항)
-                    // this.showToast(`"${voice.label}"로 성공적으로 변경되었습니다!`, "success");
+                    this.showToast(`"${voice.label}"로 성공적으로 변경되었습니다!`, "success");
                 } catch (err) {
                     console.error("목소리 변경 실패:", err);
                     this.showToast("목소리 변경에 실패했습니다. 잠시 후 다시 시도해주세요.", "error");
@@ -287,10 +301,7 @@ export default {
             if (this.apiEnabled) {
                 try {
                     this.addingWord = true;
-                    const { data } = await axios.post(
-                        `/api/children/${this.deviceInfo.childId}/detect-words`,
-                        { "word" : word }
-                    );
+                    const { data } = await addDetectWord(this.deviceInfo.childId, word);
                     // 응답 예
                     this.deviceInfo.detectWord.push({ detectWordId: data.detectWordId, word });
                     this.newDetectWord = "";
@@ -320,7 +331,7 @@ export default {
 
             if (this.apiEnabled) {
                 try {
-                    await axios.delete(`/api/children/detect-words/${detectWordId}`);
+                    await deleteDetectWord(this.deviceInfo.childId, detectWordId);
                     this.deviceInfo.detectWord.splice(idx, 1);
                     this.showToast(`"${word}" 감지어가 삭제되었습니다.`, "success");
                 } catch (err) {
@@ -343,7 +354,6 @@ export default {
                     return;
                 }
 
-                // 테스트 모드
                 const url = this.voiceSamples[voiceType];
                 const audio = new Audio(url);
                 
@@ -351,7 +361,7 @@ export default {
                 console.log(`${voiceType} 목소리 재생 중...`);
                 
                 await audio.play();
-                this.showToast(`${voiceType === 'male' ? '남자' : '여자'} 목소리를 재생합니다.`, "info");
+                this.showToast(`${voiceType === 'A' ? '남자' : '여자'} 목소리를 재생합니다.`, "info");
             } catch (err) {
                 console.error("음성 재생 실패:", err);
                 this.showToast("음성 재생에 실패했습니다. 잠시 후 다시 시도해주세요.", "error");
