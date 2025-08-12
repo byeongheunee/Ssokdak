@@ -1,7 +1,7 @@
 <template>
     <div class='settings-page'>
     <!-- Header Component -->
-    <Header :isLoggedIn="true" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
+    <Header :isLoggedIn="true" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
     
     <!-- Main Content -->
     <div class="settings-content">

@@ -115,8 +115,8 @@ export default {
             ],
             // 샘플 미리듣기(테스트 모드 : /public/audio 경로 권장)
             voiceSamples: {
-                male: import.meta.env.VITE_API_BASE_URL + "/audio/A.wav",
-                female: import.meta.env.VITE_API_BASE_URL + "/audio/D.wav",
+                A: import.meta.env.VITE_API_BASE_URL + "/audio/A.wav",
+                D: import.meta.env.VITE_API_BASE_URL + "/audio/D.wav",
             },
             deviceInfo: {
                 serialNumber: "",
@@ -146,6 +146,7 @@ export default {
                     childId: item.childId,
                     childName: item.childName
                 }));
+                console.log("자녀 목록:", this.children);
             } catch (err) {
             console.error("아이 목록 불러오기 실패:", err);
             }
@@ -186,7 +187,7 @@ export default {
 
                     const deviceInfo = await getDeviceInfo(this.deviceInfo.serialNumber);
                     console.log("기기 정보 로드 성공:", deviceInfo.data);
-                    this.deviceInfo.voice = deviceInfo.data.voice_type;
+                    this.deviceInfo.voice = deviceInfo.data.voiceType;
                     console.log("기기 목소리 타입:", this.deviceInfo.voice);
 
                 } catch (err) {
@@ -303,10 +304,11 @@ export default {
                     this.addingWord = true;
                     const { data } = await addDetectWord(this.deviceInfo.childId, word);
                     // 응답 예
-                    this.deviceInfo.detectWord.push({ detectWordId: data.detectWordId, word });
+                    this.deviceInfo.detectWord.push({ detect_word_id: data.detectWordId, word });
                     this.newDetectWord = "";
                     console.log(`[DETECT WORD] API 성공: "${word}" 추가됨`);
                     this.showToast(`"${word}" 감지어가 추가되었습니다.`, "success");
+                    console.log("감지어 추가 후 상태:", this.deviceInfo.detectWord);
                 } catch (err) {
                     console.error("감지어 등록 실패:", err);
                     this.showToast("감지어 등록에 실패했습니다.", "error");
