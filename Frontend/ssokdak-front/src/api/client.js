@@ -20,13 +20,13 @@ export const checkNicknameDuplicate = async (nickname) => {
 
 // 이메일 인증번호 전송
 export const sendEmailVerification = async (email) => {
-    const response = await api.post('/api/users/send-email-verification', { email });
+    const response = await api.post('/api/users/email-send', { email });
     return response.data;
 };
 
 // 이메일 인증번호 확인
 export const verifyEmail = async (email, code) => {
-    const response = await api.post('/api/users/verify-email', { email, code });
+    const response = await api.post('/api/users/email-verify', { email, code });
     return response.data;
 };
 

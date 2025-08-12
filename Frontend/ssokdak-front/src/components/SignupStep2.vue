@@ -27,7 +27,7 @@
               @blur="validateName"
             />
             <div v-if="nameError" class="error-message">*한글만 입력 가능합니다</div>
-            <div v-if="nameCheckStatus === 'available'" class="success-message">✓ 닉네임 입력 완료</div>
+            <div v-if="nameCheckStatus === 'available'" class="success-message">✓ 사용 가능한 닉네임입니다</div>
             <div v-if="nameCheckStatus === 'unavailable'" class="error-message">*이미 사용 중인 닉네임입니다</div>
             <div v-if="nameCheckStatus === 'checking'" class="info-message">중복 확인 중...</div>
           </div>
@@ -89,8 +89,13 @@
               v-model="signupData.password"
               placeholder=""
               class="signup-input"
+              :class="{ 'error': passwordError }"
               required
+              @input="validatePassword"
+              @blur="validatePassword"
             />
+            <div v-if="passwordError" class="error-message">*비밀번호는 영문, 숫자, 특수문자(!@#$%^&*)를 포함한 8~20자여야 합니다</div>
+            <div v-if="passwordValid" class="success-message">✓ 사용 가능한 비밀번호입니다</div>
           </div>
           
           <!-- 비밀번호 확인 Input -->
@@ -144,6 +149,8 @@ export default {
       },
       nameError: false,
       emailError: false,
+      passwordError: false,
+      passwordValid: false,
       passwordConfirmError: false,
       // 중복 체크 상태
       nameCheckStatus: '', // 'checking', 'available', 'unavailable'
@@ -168,7 +175,9 @@ export default {
              this.signupData.passwordConfirm &&
              !this.nameError &&
              !this.emailError &&
+             !this.passwordError &&
              !this.passwordConfirmError &&
+             this.passwordValid &&
              this.signupData.password === this.signupData.passwordConfirm &&
              this.nameCheckStatus === 'available' &&
              this.emailCheckStatus === 'available' &&
@@ -204,13 +213,24 @@ export default {
         console.log('한글 검증 통과')
         this.nameError = false
         
-        // 닉네임 중복 체크 임시 비활성화 (API 403 오류로 인해)
+        // 중복 체크 로직 (debounce 적용)
         if (this.signupData.name.trim() && this.signupData.name.trim().length >= 2) {
-          console.log('닉네임 입력 완료 (중복체크 비활성화)')
-          // 임시로 항상 사용 가능으로 처리
-          this.nameCheckStatus = 'available'
+          console.log('중복 체크 조건 만족, 타이머 설정')
+          // 기존 타이머 취소
+          if (this.nameCheckTimer) {
+            clearTimeout(this.nameCheckTimer)
+          }
+          this.nameCheckTimer = setTimeout(() => {
+            console.log('타이머 실행, checkNameDuplicate 호출')
+            this.checkNameDuplicate()
+          }, 300) // 0.3초 후 중복 체크
         } else {
+          console.log('중복 체크 조건 불만족')
           this.nameCheckStatus = ''
+          // 타이머가 있다면 취소
+          if (this.nameCheckTimer) {
+            clearTimeout(this.nameCheckTimer)
+          }
         }
       }
     },
@@ -305,12 +325,18 @@ export default {
     async sendVerificationCode() {
       if (this.emailError || !this.signupData.email || this.emailCheckStatus !== 'available') return
       try {
+        console.log('이메일 인증코드 전송 시작:', this.signupData.email)
         this.isEmailSending = true
-        await sendEmailVerification(this.signupData.email)
+        const response = await sendEmailVerification(this.signupData.email)
+        console.log('이메일 인증코드 전송 응답:', response)
         this.isEmailSent = true
         alert('인증번호가 이메일로 전송되었습니다.')
       } catch (e) {
         console.error('인증번호 전송 실패:', e)
+        console.error('에러 상세:', e.response?.data)
+        console.error('에러 상태 코드:', e.response?.status)
+        console.error('요청 URL:', e.config?.url)
+        console.error('요청 데이터:', e.config?.data)
         alert(e?.response?.data?.message || '인증번호 전송에 실패했습니다.')
       } finally {
         this.isEmailSending = false
@@ -330,6 +356,24 @@ export default {
       } finally {
         this.isVerifying = false
       }
+    },
+    validatePassword() {
+      // 비밀번호 정규식: 영문, 숫자, 특수문자(!@#$%^&*) 포함한 8~20자
+      const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[!@#$%^&*])[A-Za-z\d!@#$%^&*]{8,20}$/
+      
+      if (this.signupData.password && !passwordRegex.test(this.signupData.password)) {
+        this.passwordError = true
+        this.passwordValid = false
+      } else if (this.signupData.password) {
+        this.passwordError = false
+        this.passwordValid = true
+      } else {
+        this.passwordError = false
+        this.passwordValid = false
+      }
+      
+      // 비밀번호가 변경되면 비밀번호 확인도 다시 검증
+      this.validatePasswordConfirm()
     },
     validatePasswordConfirm() {
       // 비밀번호 확인 검증
