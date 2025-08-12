@@ -203,7 +203,7 @@ export function getChildProfileImage(childId) {
 export function getDeviceInfo(serialNumber) {
   assertValidId(serialNumber, 'serialNumber')
   const token = localStorage.getItem('accessToken')
-  return api.get(`/api/device/descriptions?$${serialNumber}`, {
+  return api.get(`/api/device/descriptions?serial=${serialNumber}`, {
     headers: {
       'Authorization': `Bearer ${token}`
     }

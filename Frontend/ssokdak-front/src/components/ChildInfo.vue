@@ -1,13 +1,13 @@
 <template>
   <div class="child-info-page">
     <!-- Header Component -->
-    <Header :isLoggedIn="isLoggedIn" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
+    <Header :isLoggedIn="isLoggedIn" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
     
     <!-- Main Content -->
     <div class="main-container">
       <!-- Page Title -->
       <div class="page-title">
-        <h1>안녕하세요, 부모님!</h1>
+        <h1>안녕하세요, {{ userName }} 님!</h1>
         <div class="title-underline"></div>
       </div>
       
@@ -275,7 +275,7 @@
 
 <script>
 import Header from './Header.vue'
-import { getChildren, createChild, updateChild, deleteChild as deleteChildApi, addDetectWord, getDetectWords, getChildDetail, getChildDescriptions, getChildProfileImage, deleteDetectWord  } from '../api/user'
+import { getUserInfo, getChildren, createChild, updateChild, deleteChild as deleteChildApi, addDetectWord, getDetectWords, getChildDetail, getChildDescriptions, getChildProfileImage, deleteDetectWord  } from '../api/user'
 
 export default {
   props: {
@@ -290,6 +290,9 @@ export default {
   },
   data() {
     return {
+      // 사용자 정보
+      userName: "",
+
       // 자녀 정보 상태
       hasChildInfo: false,
       childrenList: [],
@@ -360,7 +363,10 @@ export default {
   async mounted() {
     // 클릭 외부 영역에서 메뉴 닫기
     document.addEventListener('click', this.handleClickOutside)
-    
+
+    // 사용자 정보 로드
+    await this.loadUser()
+
     // 자녀 정보 로드
     await this.loadChildren()
   },
@@ -369,6 +375,17 @@ export default {
     document.removeEventListener('click', this.handleClickOutside)
   },
   methods: {
+    async loadUser() {
+            try {
+                const response = await getUserInfo()
+                const data = response?.data || {}
+                const nickname = data.nickname || data.name || ''
+                this.userName = nickname
+                console.log("사용자 정보 로드 성공:", this.userName);
+            } catch (error) {
+                console.error('사용자 정보 로드 실패:', error)
+            }
+        },
     // 디버그: FormData 필드/값 출력
     logFormData(formData, label = 'FormData payload') {
       try {
@@ -418,6 +435,8 @@ export default {
         const detectWordsPromises = this.childrenList.map(async (child) => {
           try {
             const detectWordsResponse = await getDetectWords(child.childId)
+            console.log("감지어 로드 성공:", detectWordsResponse.data)
+            
             child.detectWords = detectWordsResponse.data.map(word => ({
               word: word.word,
               detectWordId: word.detectWordId
