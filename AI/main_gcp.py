@@ -95,6 +95,12 @@ def main():
                 gc.collect()
             except Exception as e:
                 logging.warning(f"❌ STT 실패: {e}")
+                # 실패한 파일은 삭제(옵션). 필요 없으면 주석 처리
+                try:
+                    os.remove(audio_path)
+                    logging.info(f"🧹 STT 실패 파일 삭제: {audio_path}")
+                except Exception:
+                    pass
                 continue
 
             # 🔍 웨이크워드 감지
@@ -104,8 +110,11 @@ def main():
                     logging.info("🎯 웨이크워드 감지됨 → 대화 시작")
                 else:
                     logging.debug("⏭️ 웨이크워드 미감지 → 무시")
-                    os.remove(audio_path)
-                    logging.info(f"🧹 처리 완료 후 삭제: {audio_path}")
+                    try:
+                        os.remove(audio_path)
+                        logging.info(f"🧹 처리 완료 후 삭제: {audio_path}")
+                    except Exception:
+                        pass
                     continue
 
             full_response = chatbot.generate_response(user_text)
@@ -126,23 +135,64 @@ def main():
             else:
                 logging.info("감정/위험 감지안됨")
 
-            # 🔊 TTS 생성 및 백업
+            # 🔊 TTS 생성 및 백업 (records/YYYYMMDD + /home/.../records/response/YYYYMMDD)
             try:
                 tts_path = tts.synthesize(bot_text)
                 if tts_path and os.path.exists(tts_path):
-                    records_dir = os.path.join("records", today)
-                    os.makedirs(records_dir, exist_ok=True)
-                    new_path = os.path.join(records_dir, os.path.basename(tts_path))
-                    shutil.move(tts_path, new_path)
-                    logging.info(f"📁 TTS 백업 완료 → {new_path}")
+                    today_str = datetime.now(KST).strftime("%Y%m%d")
+
+                    # 1) 상대경로 백업 (기존)
+                    rel_dir = os.path.join("records", today_str)
+                    # 2) 절대경로 백업 (추가)
+                    abs_dir = os.path.join("/home/a103/Desktop/S13P11A103/Embedded/records/response", today_str)
+
+                    # 폴더 생성
+                    for d in (rel_dir, abs_dir):
+                        os.makedirs(d, exist_ok=True)
+                        logging.debug(f"📂 백업 폴더 확인/생성: {d}")
+
+                    base = os.path.basename(tts_path)
+                    rel_dst = os.path.join(rel_dir, base)
+                    abs_dst = os.path.join(abs_dir, base)
+
+                    # 같은 이름이 있으면 _1, _2 ...로 저장
+                    def unique_path(path: str) -> str:
+                        if not os.path.exists(path):
+                            return path
+                        root, ext = os.path.splitext(path)
+                        i = 1
+                        while True:
+                            cand = f"{root}_{i}{ext}"
+                            if not os.path.exists(cand):
+                                return cand
+                            i += 1
+
+                    rel_dst = unique_path(rel_dst)
+                    abs_dst = unique_path(abs_dst)
+
+                    # 두 위치에 복사
+                    shutil.copy2(tts_path, rel_dst)
+                    logging.info(f"📁 TTS 백업 완료 (상대경로): {rel_dst}")
+
+                    shutil.copy2(tts_path, abs_dst)
+                    logging.info(f"📁 TTS 백업 완료 (절대경로): {abs_dst}")
+
+                    # 원본 임시 파일 정리
+                    try:
+                        os.remove(tts_path)
+                    except Exception:
+                        pass
                 else:
-                    logging.warning("⚠️ TTS 반환 경로 없음")
+                    logging.warning("⚠️ TTS 반환 경로 없음 또는 파일 미존재")
             except Exception as e:
                 logging.warning(f"❌ TTS 실패: {e}")
 
             # ✅ 오디오 파일 삭제
-            os.remove(audio_path)
-            logging.info(f"🧹 처리 완료 후 삭제: {audio_path}")
+            try:
+                os.remove(audio_path)
+                logging.info(f"🧹 처리 완료 후 삭제: {audio_path}")
+            except Exception as e:
+                logging.warning(f"⚠️ 오디오 파일 삭제 실패: {audio_path}, {e}")
 
             if is_terminate_command(user_text):
                 logging.info("🛑 종료 트리거 감지됨 → 종료")
@@ -159,14 +209,14 @@ def main():
         json.dump(session_data, f, ensure_ascii=False, indent=2)
     logging.info(f"💾 대화 세션 저장 완료: {session_path}")
 
-    # 위험 로그 저장
+    # ⚠️ 위험 로그 저장
     if critical_segments:
         critical_path = os.path.join(save_dir, f"critical_segments_{today}_{start_time_str}.json")
         with open(critical_path, "w", encoding="utf-8") as f:
             json.dump(critical_segments, f, ensure_ascii=False, indent=2)
         logging.info(f"⚠️ 위험 로그 저장 완료: {critical_path}")
 
-    # 세션 종료 후 대화 초기화
+    # 🧹 세션 종료 후 대화 초기화
     with open(history_path, "w", encoding="utf-8") as f:
         json.dump([], f, indent=2, ensure_ascii=False)
 
@@ -179,3 +229,4 @@ if __name__ == "__main__":
             main()
     except KeyboardInterrupt:
         print("\n🛑 강제 종료됨")
+
