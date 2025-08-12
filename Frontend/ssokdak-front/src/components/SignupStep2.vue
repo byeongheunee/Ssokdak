@@ -197,12 +197,9 @@ export default {
       // 이미 회원가입 페이지에 있으므로 아무것도 하지 않음
     },
     validateName() {
-      console.log('validateName 호출됨:', this.signupData.name)
-      
       // 한글만 허용하는 정규식
       const koreanRegex = /^[가-힣\s]*$/
       if (this.signupData.name && !koreanRegex.test(this.signupData.name)) {
-        console.log('한글 검증 실패')
         this.nameError = true
         this.nameCheckStatus = ''
         // 타이머가 있다면 취소
@@ -210,22 +207,18 @@ export default {
           clearTimeout(this.nameCheckTimer)
         }
       } else {
-        console.log('한글 검증 통과')
         this.nameError = false
         
         // 중복 체크 로직 (debounce 적용)
         if (this.signupData.name.trim() && this.signupData.name.trim().length >= 2) {
-          console.log('중복 체크 조건 만족, 타이머 설정')
           // 기존 타이머 취소
           if (this.nameCheckTimer) {
             clearTimeout(this.nameCheckTimer)
           }
           this.nameCheckTimer = setTimeout(() => {
-            console.log('타이머 실행, checkNameDuplicate 호출')
             this.checkNameDuplicate()
           }, 300) // 0.3초 후 중복 체크
         } else {
-          console.log('중복 체크 조건 불만족')
           this.nameCheckStatus = ''
           // 타이머가 있다면 취소
           if (this.nameCheckTimer) {
@@ -237,28 +230,17 @@ export default {
     async checkNameDuplicate() {
       if (this.nameError || !this.signupData.name.trim()) return
       
-      console.log('닉네임 중복 체크 시작:', this.signupData.name.trim())
-      console.log('요청할 데이터:', { nickname: this.signupData.name.trim() })
-      
       try {
         this.nameCheckStatus = 'checking'
-        console.log('API 호출 시작...')
         const response = await checkNicknameDuplicate(this.signupData.name.trim())
-        
-        console.log('닉네임 중복 체크 응답:', response)
-        console.log('response.available:', response.available)
         
         if (response.available) {
           this.nameCheckStatus = 'available'
-          console.log('사용 가능한 닉네임으로 설정')
         } else {
           this.nameCheckStatus = 'unavailable'
-          console.log('사용 불가능한 닉네임으로 설정')
         }
       } catch (error) {
         console.error('닉네임 중복 체크 실패:', error)
-        console.error('에러 상세:', error.response?.data)
-        console.error('에러 상태 코드:', error.response?.status)
         this.nameCheckStatus = ''
       }
     },
@@ -304,13 +286,9 @@ export default {
     async checkEmailDuplicate() {
       if (this.emailError || !this.signupData.email.trim()) return
       
-      console.log('이메일 중복 체크 시작:', this.signupData.email.trim())
-      
       try {
         this.emailCheckStatus = 'checking'
         const response = await checkEmailDuplicate(this.signupData.email.trim())
-        
-        console.log('이메일 중복 체크 응답:', response)
         
         if (response.available) {
           this.emailCheckStatus = 'available'
@@ -325,18 +303,12 @@ export default {
     async sendVerificationCode() {
       if (this.emailError || !this.signupData.email || this.emailCheckStatus !== 'available') return
       try {
-        console.log('이메일 인증코드 전송 시작:', this.signupData.email)
         this.isEmailSending = true
         const response = await sendEmailVerification(this.signupData.email)
-        console.log('이메일 인증코드 전송 응답:', response)
         this.isEmailSent = true
         alert('인증번호가 이메일로 전송되었습니다.')
       } catch (e) {
         console.error('인증번호 전송 실패:', e)
-        console.error('에러 상세:', e.response?.data)
-        console.error('에러 상태 코드:', e.response?.status)
-        console.error('요청 URL:', e.config?.url)
-        console.error('요청 데이터:', e.config?.data)
         alert(e?.response?.data?.message || '인증번호 전송에 실패했습니다.')
       } finally {
         this.isEmailSending = false
@@ -386,8 +358,6 @@ export default {
     async handleSubmit() {
       if (this.canSubmit) {
         try {
-          console.log('회원가입 데이터:', this.signupData)
-          
           // 백엔드 API 형식에 맞게 데이터 변환 (name -> nickname)
           const signupData = {
             email: this.signupData.email,
@@ -396,7 +366,6 @@ export default {
           }
           
           const response = await signup(signupData)
-          console.log('회원가입 성공:', response.data)
           alert('회원가입이 완료되었습니다!')
           this.$emit('show-login')
         } catch (error) {
