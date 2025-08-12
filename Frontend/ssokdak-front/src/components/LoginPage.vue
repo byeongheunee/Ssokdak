@@ -106,7 +106,7 @@ export default {
             
             alert('로그인에 성공했습니다!')
             this.$emit('login-success')
-            this.$emit('navigate-to-main', 0)
+            // this.$emit('navigate-to-main', 0)
           }
         } catch (error) {
           console.error('로그인 실패:', error)

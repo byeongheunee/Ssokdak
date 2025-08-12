@@ -105,7 +105,8 @@ const handleSignup = () => {
 const handleLoginSuccess = () => {
   console.log('로그인 성공')
   isLoggedIn.value = true
-  showMainPage()
+  // showMainPage()
+  showChildInfoPage()
 }
 
 // 로그아웃 처리

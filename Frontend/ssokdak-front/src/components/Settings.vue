@@ -69,7 +69,7 @@ import PasswordChangeForm from './PasswordChangeForm.vue'
 import DeviceChangeForm from './DeviceChangeForm.vue'
 import QnAForm from './QnAForm.vue'
 import FaqList from './FaqList.vue'
-import { getUserInfo } from '../api/user'
+import { getUserInfo, deleteUser } from '../api/user'
 
 export default {
     name: "Settings",
@@ -142,7 +142,7 @@ export default {
 
             try {
                 // 실제 API 호출
-                // await axios.delete('/api/users/me');
+                await deleteUser();
                 
                 // API 미연결
                 console.log("회원 탈퇴 API 호출");
