@@ -68,6 +68,10 @@
                         </button>
                     </div>
                     <div class="detect-word-list">
+                        <!-- 디버깅용 -->
+                        <div v-if="deviceInfo.detectWord.length === 0" style="color: #666; font-style: italic; margin: 0.5rem 0;">
+                            등록된 감지어가 없습니다. (총 {{ deviceInfo.detectWord.length }}개)
+                        </div>
                         <span 
                             class="detect-tag"
                             v-for="(item, idx) in deviceInfo.detectWord"
@@ -168,15 +172,19 @@ export default {
             this.deviceInfo.childId = child.childId
 
             if (this.apiEnabled) {
+                // 감지어 로드 (독립적으로 처리)
                 try {
-                    // 해당 아이 기기 설정 중 감지어 불러오기
                     const res = await getDetectWords(child.childId);
-                    // 응답 : {detectWordId, word}
                     this.deviceInfo.detectWord = res.data || [];
                     console.log("감지어 로드 성공:", this.deviceInfo.detectWord);
                     console.log("감지어 개수:", this.deviceInfo.detectWord.length);
+                } catch (err) {
+                    console.error("감지어 로드 실패:", err);
+                    this.deviceInfo.detectWord = [];
+                }
 
-                    // 현재 목소리 불러오기 엔드포인트가 있다면 같이 세팅
+                // 아이 상세 정보 및 기기 정보 로드 (별도 처리)
+                try {
                     const childInfo = await getChildDetail(this.deviceInfo.childId);
                     console.log("아이 상세 정보 로드 성공:", childInfo.data);
 
@@ -185,14 +193,19 @@ export default {
                     this.deviceInfo.serialNumber = deviceSerialNumber;
                     console.log("기기 시리얼넘버:", deviceSerialNumber);
 
-                    const deviceInfo = await getDeviceInfo(this.deviceInfo.serialNumber);
-                    console.log("기기 정보 로드 성공:", deviceInfo.data);
-                    this.deviceInfo.voice = deviceInfo.data.voiceType;
-                    console.log("기기 목소리 타입:", this.deviceInfo.voice);
+                    // 기기 정보 로드 (시리얼넘버 유효성 확인)
+                    if (deviceSerialNumber && deviceSerialNumber !== 'ABC123') {
+                        const deviceInfo = await getDeviceInfo(this.deviceInfo.serialNumber);
+                        console.log("기기 정보 로드 성공:", deviceInfo.data);
+                        this.deviceInfo.voice = deviceInfo.data.voiceType;
+                        console.log("기기 목소리 타입:", this.deviceInfo.voice);
+                    } else {
+                        console.log("유효하지 않은 시리얼넘버, 기기 정보 로드 생략");
+                        this.deviceInfo.voice = "";
+                    }
 
                 } catch (err) {
-                    console.error("아이 데이터 불러오기 실패:", err);
-                    this.deviceInfo.detectWord = [];
+                    console.error("아이/기기 정보 로드 실패:", err);
                     this.deviceInfo.voice = "";
                 }
             } else {
@@ -303,8 +316,8 @@ export default {
                 try {
                     this.addingWord = true;
                     const { data } = await addDetectWord(this.deviceInfo.childId, word);
-                    // 응답 예
-                    this.deviceInfo.detectWord.push({ detect_word_id: data.detectWordId, word });
+                    // 응답 예: {detectWordId: 123, message: "감지어가 등록되었습니다."}
+                    this.deviceInfo.detectWord.push({ detectWordId: data.detectWordId, word });
                     this.newDetectWord = "";
                     console.log(`[DETECT WORD] API 성공: "${word}" 추가됨`);
                     this.showToast(`"${word}" 감지어가 추가되었습니다.`, "success");
@@ -333,7 +346,7 @@ export default {
 
             if (this.apiEnabled) {
                 try {
-                    await deleteDetectWord(this.deviceInfo.childId, detectWordId);
+                    await deleteDetectWord(detectWordId);
                     this.deviceInfo.detectWord.splice(idx, 1);
                     this.showToast(`"${word}" 감지어가 삭제되었습니다.`, "success");
                 } catch (err) {

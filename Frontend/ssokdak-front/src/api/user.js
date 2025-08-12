@@ -186,8 +186,7 @@ export function getDetectWords(childId) {
 }
 
 // 감지어 삭제
-export function deleteDetectWord(childId, detectWordId) {
-  assertValidId(childId, 'childId')
+export function deleteDetectWord(detectWordId) {
   assertValidId(detectWordId, 'detectWordId')
   const token = localStorage.getItem('accessToken')
   return api.delete(`/api/children/detect-words/${detectWordId}`, {

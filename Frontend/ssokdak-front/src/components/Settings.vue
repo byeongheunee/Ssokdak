@@ -1,15 +1,7 @@
 <template>
     <div class='settings-page'>
     <!-- Header Component -->
-    <Header :isLoggedIn="true" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
-    
-    <!-- Toast Component -->
-    <Toast 
-      v-if="toast.show" 
-      :message="toast.message" 
-      :type="toast.type" 
-      :duration="toast.duration"
-    />
+    <Header :isLoggedIn="true" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
     
     <!-- Main Content -->
     <div class="settings-content">
@@ -24,27 +16,51 @@
         
         <!-- Content Section -->
         <div class="content-section">
-            <ToggleItem title="개인정보 조회">
+            <ToggleItem 
+                title="개인정보 조회" 
+                :isOpen="openToggle === '개인정보 조회'"
+                @toggle="handleToggle"
+            >
                 <UserInfoForm :user="userInfo"/>
             </ToggleItem>
 
-            <ToggleItem title="비밀번호 변경">
+            <ToggleItem 
+                title="비밀번호 변경"
+                :isOpen="openToggle === '비밀번호 변경'"
+                @toggle="handleToggle"
+            >
                 <PasswordChangeForm/>
             </ToggleItem>
 
-            <ToggleItem title="기기 정보 수정">
+            <ToggleItem 
+                title="기기 정보 수정"
+                :isOpen="openToggle === '기기 정보 수정'"
+                @toggle="handleToggle"
+            >
                 <DeviceChangeForm />
             </ToggleItem>
         
-            <ToggleItem title="FAQ">
+            <ToggleItem 
+                title="FAQ"
+                :isOpen="openToggle === 'FAQ'"
+                @toggle="handleToggle"
+            >
                 <FaqList />
             </ToggleItem>
 
-            <ToggleItem title="Q&A">
+            <ToggleItem 
+                title="Q&A"
+                :isOpen="openToggle === 'Q&A'"
+                @toggle="handleToggle"
+            >
                 <QnAForm />
             </ToggleItem>
 
-            <ToggleItem title="회원탈퇴">
+            <ToggleItem 
+                title="회원탈퇴"
+                :isOpen="openToggle === '회원탈퇴'"
+                @toggle="handleToggle"
+            >
                 <div class="withdrawal-section">
                     <p class="withdrawal-description">
                         회원 탈퇴를 진행하시면, 쏙닥 서비스 이용이 즉시 종료되며 아래와 같은 내용이 적용됩니다.
@@ -71,7 +87,6 @@
 
 <script>
 import Header from './Header.vue'
-import Toast from './Toast.vue'
 import ToggleItem from './ToggleItem.vue'
 import UserInfoForm from './UserInfoForm.vue'
 import PasswordChangeForm from './PasswordChangeForm.vue'
@@ -85,7 +100,6 @@ export default {
     emits: ["navigateToPage", "updateLoginState"], // App.vue로 이벤트 전달
     components: {
         Header,
-        Toast,
         ToggleItem,
         UserInfoForm,
         PasswordChangeForm,
@@ -98,13 +112,7 @@ export default {
         return {
             userName: "",
             userInfo: null,
-            // Toast 상태
-            toast: {
-                show: false,
-                message: '',
-                type: 'success',
-                duration: 3000
-            }
+            openToggle: null // 현재 열린 토글 (하나만 열리도록)
         }
     },
     async mounted() {
@@ -164,7 +172,7 @@ export default {
                 // API 미연결
                 console.log("회원 탈퇴 API 호출");
 
-                this.showToast("회원 탈퇴가 완료되었습니다.", "success");
+                alert("회원 탈퇴가 완료되었습니다.");
 
                 // ✅ 로그아웃 처리
                 localStorage.removeItem("accessToken");
@@ -178,26 +186,17 @@ export default {
                  
             } catch (err) {
                 console.error("회원 탈퇴 실패:", err)
-                this.showToast("회원 탈퇴 처리 중 오류가 발생하였습니다.", "error")
+                alert("회원 탈퇴 처리 중 오류가 발생하였습니다.")
             }
         },
-        handleLogout() {
-            // 로그아웃 이벤트를 App.vue로 전달
-            this.$emit('logout')
-        },
-        showToast(message, type = 'success', duration = 3000) {
-            this.toast = {
-                show: true,
-                message,
-                type,
-                duration
+        handleToggle(title) {
+            // 같은 토글을 클릭하면 닫고, 다른 토글을 클릭하면 그것만 열기
+            if (this.openToggle === title) {
+                this.openToggle = null
+            } else {
+                this.openToggle = title
             }
-            
-            // Toast가 사라진 후 상태 초기화
-            setTimeout(() => {
-                this.toast.show = false
-            }, duration + 100) // 애니메이션 시간 고려
-        }
+        },
     }
 }
 </script>
@@ -264,6 +263,8 @@ export default {
   width: 100%;
   margin: 0 auto;
 }
+
+
 
 /* 회원 탈퇴 */
 .withdrawal-section {
@@ -335,6 +336,10 @@ export default {
         padding: 2rem 0; /* 32px 0 */
         border-radius: 1rem; /* 16px */
     }
+    
+
+    
+
 }
 
 @media (max-width: 480px) {
@@ -354,6 +359,10 @@ export default {
         padding: 1.5rem 0; /* 24px 0 */
         border-radius: 0.75rem; /* 12px */
     }
+    
+
+    
+
     
     .withdrawal-section {
         padding: 1.5rem 0.75rem; /* 24px 12px */

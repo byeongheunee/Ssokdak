@@ -5,7 +5,7 @@
       <!-- 이메일 -->
       <div class="email-group">
         <label class="email-label">이메일</label>
-        <input v-model="formData.email" type="email" placeholder="ex) honggildong@example.com"/>
+        <input v-model="formData.email" type="email" placeholder="ex) honggildong@example.com" class="email-input"/>
         <span v-if="formData.email && !isEmailValid" class="error-message">
           * 올바른 이메일 형식이 아닙니다.
         </span>
@@ -14,7 +14,7 @@
       <!-- 내용 -->
       <div class="question-group">
         <label class="question-label">내용</label>
-        <textarea v-model="formData.question" rows="6"></textarea>
+        <textarea v-model="formData.question" rows="6" placeholder="문의 내용을 입력해주세요" class="question-textarea"></textarea>
       </div>
 
       <!-- 버튼 -->
@@ -154,11 +154,34 @@ export default {
   text-align: left;
 }
 
-.email-group input {
-  padding: 0.6rem 1rem;
-  border-radius: 0.625rem; /* 10px */
-  border: 1px solid #aaa;
+.email-input {
+  width: 100%;
+  padding: 1.125rem 1.5rem;
+  border-radius: 1rem; /* 16px */
+  border: 2px solid transparent;
   font-size: 1rem;
+  background: linear-gradient(white, white) padding-box,
+              linear-gradient(135deg, #f1f3f4, #e8eaed) border-box;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.email-input:focus {
+  background: linear-gradient(white, white) padding-box,
+              linear-gradient(135deg, #07294e, #0a3a5f) border-box;
+  box-shadow: 0 4px 12px rgba(7, 41, 78, 0.15), 0 2px 4px rgba(7, 41, 78, 0.1);
+  transform: translateY(-1px);
+}
+
+.email-input:hover:not(:focus) {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+  transform: translateY(-0.5px);
+}
+
+.email-input::placeholder {
+  color: #9ca3af;
+  font-weight: 400;
 }
 
 .question-group {
@@ -168,13 +191,37 @@ export default {
   margin-bottom: 1.5rem;
 }
 
-.question-group textarea {
-  padding: 1rem;
-  border-radius: 0.625rem; /* 10px */
-  border: 1px solid #aaa;
+.question-textarea {
+  width: 100%;
+  padding: 1.25rem 1.5rem;
+  border-radius: 1rem; /* 16px */
+  border: 2px solid transparent;
   resize: none;
   font-size: 1rem;
   font-family: inherit;
+  background: linear-gradient(white, white) padding-box,
+              linear-gradient(135deg, #f1f3f4, #e8eaed) border-box;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none;
+  min-height: 140px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.question-textarea:focus {
+  background: linear-gradient(white, white) padding-box,
+              linear-gradient(135deg, #07294e, #0a3a5f) border-box;
+  box-shadow: 0 4px 12px rgba(7, 41, 78, 0.15), 0 2px 4px rgba(7, 41, 78, 0.1);
+  transform: translateY(-1px);
+}
+
+.question-textarea:hover:not(:focus) {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+  transform: translateY(-0.5px);
+}
+
+.question-textarea::placeholder {
+  color: #9ca3af;
+  font-weight: 400;
 }
 
 .question-label {
@@ -192,18 +239,27 @@ export default {
 .submit-btn {
   background-color: #07294e;
   color: white;
-  padding: 0.6rem 2rem;
+  padding: 0.875rem 2.5rem;
   border: none;
-  border-radius: 1.25rem; /* 20px */
+  border-radius: 0.75rem; /* 12px */
   font-size: 1rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.3s ease;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(7, 41, 78, 0.2);
+}
+
+.submit-btn:hover:not(:disabled) {
+  background-color: #0a3a5f;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(7, 41, 78, 0.3);
 }
 
 .submit-btn:disabled {
-  background-color: #ccc;
+  background-color: #d1d5db;
   cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .form-note {
@@ -234,8 +290,8 @@ export default {
         gap: 0.5rem;
     }
     
-    .email-group input, .question-group textarea {
-        padding: 0.5rem 0.875rem;
+    .email-input, .question-textarea {
+        padding: 0.875rem 1rem;
         font-size: 0.95rem;
     }
     
@@ -264,10 +320,10 @@ export default {
         font-size: 0.9rem;
     }
     
-    .email-group input, .question-group textarea {
-        padding: 0.4rem 0.75rem;
+    .email-input, .question-textarea {
+        padding: 0.75rem 1rem;
         font-size: 0.9rem;
-        border-radius: 0.5rem; /* 8px */
+        border-radius: 0.625rem; /* 10px */
     }
     
     .submit-btn {
