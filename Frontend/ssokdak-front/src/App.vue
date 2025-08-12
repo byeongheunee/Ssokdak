@@ -17,7 +17,11 @@ const pageKey = ref(0) // 페이지 강제 리렌더링을 위한 키
 const checkLoginStatus = () => {
   const accessToken = localStorage.getItem('accessToken')
   isLoggedIn.value = !!accessToken
-
+  
+  // 로그인된 사용자가 메인페이지에 있으면 childInfo로 리다이렉트
+  if (isLoggedIn.value && currentPage.value === 'main') {
+    currentPage.value = 'child-info'
+  }
 }
 
 // 컴포넌트 마운트 시 로그인 상태 확인
@@ -38,6 +42,11 @@ const showSignupStep2 = () => {
 }
 
 const showMainPage = (pageIndex = 0) => {
+  // 로그인된 사용자는 메인페이지 접근 불가 - childInfo로 리다이렉트
+  if (isLoggedIn.value) {
+    currentPage.value = 'child-info'
+    return
+  }
 
   // 강제로 다른 페이지로 갔다가 메인페이지로 이동 (렌더링 강제)
   if (currentPage.value === 'main') {
@@ -69,6 +78,11 @@ const showSettingsPage = () => {
 
 // 페이지 네비게이션 이벤트 처리
 const handlePageNavigation = (pageName, payload) => {
+  // 로그인된 사용자가 메인페이지로 이동하려고 하면 childInfo로 리다이렉트
+  if (pageName === 'main' && isLoggedIn.value) {
+    showChildInfoPage()
+    return
+  }
 
   if (pageName === 'main') {
     showMainPage()
