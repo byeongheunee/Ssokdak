@@ -11,5 +11,9 @@ public class WebConfig implements WebMvcConfigurer {
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         registry.addResourceHandler("/images/**")
                 .addResourceLocations("file:/app/images/");
+
+        registry.addResourceHandler("/audio/**")
+                .addResourceLocations("file:/var/ssokdak/files/");
     }
+
 }

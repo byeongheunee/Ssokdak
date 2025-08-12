@@ -36,6 +36,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/device/descriptions").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/device/records").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/device/conversation").permitAll()
+                        .requestMatchers("/images/**", "/audio/**").permitAll()
                         .requestMatchers(
                                 "/api/users/login",
                                 "/api/users/signup",
@@ -53,4 +54,6 @@ public class SecurityConfig {
                 .formLogin(formLogin -> formLogin.disable());
         return http.build();
     }
+
+
 }

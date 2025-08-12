@@ -20,10 +20,6 @@ public class Conversation {
     @Column(nullable = false)
     private Long childId;
 
-    @Lob
-    @Column(nullable = false)
-    private String conversationText;
-
     @Column
     private Long durationSeconds;
 

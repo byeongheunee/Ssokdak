@@ -20,7 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.file.Paths;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -68,15 +67,12 @@ public class DeviceService {
             }
         }
 
-
         List<String> targetWords = detectWordRepo.findByChild(child).stream()
                 .map(DetectWord::getWord)
                 .filter(w -> w != null && !w.isBlank())
                 .map(String::trim)
                 .distinct()
                 .collect(Collectors.toList());
-        
-
 
         String voiceType = deviceRepo.findBySerial(serial)
                 .map(Device::getVoiceType)
@@ -111,7 +107,6 @@ public class DeviceService {
 
         Conversation c = new Conversation();
         c.setChildId(childId);
-        c.setConversationText(agg.transcript == null ? "" : agg.transcript);
 
         long totalSec = 0L;
         for (Session s : agg.sessions) {
@@ -137,8 +132,9 @@ public class DeviceService {
         if (req.getEmotion() != null && req.getEmotion().getDate() != null) {
             date = parseYyyyMmDd(req.getEmotion().getDate());
         }
-        if (date == null && !agg.sessions.isEmpty() && agg.sessions.getFirst().start != null) {
-            date = agg.sessions.getFirst().start.toLocalDate();
+        // getFirst() → get(0)로 변경 (1번 수정)
+        if (date == null && !agg.sessions.isEmpty() && agg.sessions.get(0).start != null) {
+            date = agg.sessions.get(0).start.toLocalDate();
         }
         if (date == null) date = LocalDate.now();
         c.setDate(date);
@@ -157,8 +153,17 @@ public class DeviceService {
 
         c = conversationRepo.save(c);
 
-        // 컨테이너 파일 매칭 방식 저장
-        linkClipsFromJson(serial, c.getConversationId(), req);
+        // (선택) critical_segments null 가드
+        if (req.getCriticalSegments() == null) {
+            log.warn("critical_segments 가 null 입니다. 빈 리스트로 대체합니다.");
+        }
+
+        // linkClipsFromJson 예외로 전체 트랜잭션 깨지지 않도록 래핑 (2번 수정)
+        try {
+            linkClipsFromJson(serial, c.getConversationId(), req);
+        } catch (Exception e) {
+            log.warn("linkClipsFromJson 실패: {}", e.toString(), e);
+        }
 
         return new ConversationUploadResponse(c.getConversationId(), serial);
     }
@@ -167,7 +172,7 @@ public class DeviceService {
     @Transactional
     public void updateVoiceTypeBySerial(String serial, String voiceType) {
         if (isBlank(serial)) throw new IllegalArgumentException("serial 값을 입력하세요.");
-        if (isBlank(voiceType) || !(voiceType.equals("A") || voiceType.equals("D"))) {
+        if (isBlank(voiceType) || !(voiceType.equals("A") || "D".equals(voiceType))) {
             throw new IllegalArgumentException("voiceType 값이 올바르지 않습니다. (A|D)");
         }
         Device device = deviceRepo.findBySerial(serial)
@@ -210,17 +215,19 @@ public class DeviceService {
 
     private static class Session {
         final LocalDateTime start, end;
-        List<Map<String, String>> logs;
+        // DTO 타입
+        List<ConversationJsonRequest.ChatMessage> logs;
         Session(LocalDateTime s, LocalDateTime e) { this.start = s; this.end = e; }
     }
 
-    @SuppressWarnings("unchecked")
-    private static ChatAgg aggregateChatLogs(Object chatLogsRaw) {
-        if (!(chatLogsRaw instanceof Map)) return new ChatAgg("", Collections.emptyList());
-        Map<String, List<Map<String, String>>> chatLogs = (Map<String, List<Map<String, String>>>) chatLogsRaw;
+    // DTO 타입 그대로 받는 집계기
+    private static ChatAgg aggregateChatLogs(Map<String, List<ConversationJsonRequest.ChatMessage>> chatLogs) {
+        if (chatLogs == null || chatLogs.isEmpty()) {
+            return new ChatAgg("", Collections.emptyList());
+        }
 
         List<Session> sessions = new ArrayList<>();
-        for (Map.Entry<String, List<Map<String, String>>> e : chatLogs.entrySet()) {
+        for (Map.Entry<String, List<ConversationJsonRequest.ChatMessage>> e : chatLogs.entrySet()) {
             Session s = parseSessionKey(e.getKey());
             if (s == null) continue;
             s.logs = e.getValue();
@@ -230,12 +237,12 @@ public class DeviceService {
 
         StringBuilder sb = new StringBuilder();
         for (Session s : sessions) {
-            if (!sb.isEmpty()) sb.append("\n");
+            if (sb.length() > 0) sb.append("\n");
             sb.append("=== 세션 ").append(formatSessionHeader(s)).append(" ===\n");
             if (s.logs != null) {
-                for (Map<String, String> line : s.logs) {
-                    String role = safe(line.get("role"));
-                    String text = safe(line.get("text"));
+                for (ConversationJsonRequest.ChatMessage line : s.logs) {
+                    String role = safe(line.getRole());
+                    String text = safe(line.getText());
                     if (text.isEmpty()) continue;
                     sb.append((role.isEmpty() ? "발화" : role)).append(": ").append(text).append("\n");
                 }
@@ -343,21 +350,44 @@ public class DeviceService {
                 continue;
             }
 
-            // ✅ serial + audioPath 로 upsert (file_name 사용 금지)
             AudioClip clip = audioClipRepo.findBySerialAndAudioPath(serial, key)
                     .orElseGet(AudioClip::new);
 
+            Long childId = resolveChildIdBySerial(serial);
+            if (childId == null) {
+                log.warn("childId 조회 실패 (serial={})", serial);
+                return;
+            }
+
+            String audioUrl = "/audio/" + key.replace("\\", "/");
+
             clip.setSerial(serial);
-            clip.setAudioPath(key);                 // NOT NULL
-            clip.setStartTime(startSec);            // nullable OK
-            clip.setEndTime(endSec);                // nullable OK
-            clip.setDetectedWord(pickDetected(seg));// NOT NULL 주의
-            clip.setSegmentText(nvl(seg.getText(), ""));
-            try { clip.setCreatedAt(java.time.LocalDateTime.now()); } catch (Throwable ignore) {}
+            clip.setChildId(childId);
+            clip.setStartTime(startSec);
+            clip.setEndTime(endSec);
+
+            // ① 위험 키워드: danger_keywords 없으면 null
+            if (seg.getDangerKeywords() != null && !seg.getDangerKeywords().isEmpty()) {
+                clip.setDetectedWord(String.join(",", seg.getDangerKeywords()));
+            } else {
+                clip.setDetectedWord(null);
+            }
+
+            // ② 감정: top_emotion 없으면 null
+            if (seg.getTopEmotion() != null && !seg.getTopEmotion().isBlank()) {
+                clip.setEmotion(seg.getTopEmotion());
+            } else {
+                clip.setEmotion(null);
+            }
+
+            clip.setSegmentText(seg.getText());
+            clip.setAudioPath(audioUrl);
+            clip.setCreatedAt(java.time.LocalDateTime.now());
 
             audioClipRepo.save(clip);
         }
     }
+
 
 
     private static String pickDetected(ConversationJsonRequest.CriticalSegment seg) {

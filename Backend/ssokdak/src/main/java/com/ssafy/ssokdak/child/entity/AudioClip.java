@@ -20,8 +20,8 @@ public class AudioClip {
     @Column(columnDefinition = "TEXT")
     private String segmentText;
 
-    @Column(nullable = false)
     private String detectedWord;
+    private String emotion;
 
     @Column(nullable = false)
     private String audioPath;
@@ -29,6 +29,8 @@ public class AudioClip {
     private Float startTime;
     private Float endTime;
 
+    @Column(name = "child_id")
+    private Long childId;
 
     private LocalDateTime createdAt;
     private String serial;                  // 업로드 기기

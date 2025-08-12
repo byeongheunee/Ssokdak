@@ -62,14 +62,12 @@ public class ConversationService {
     }
 
     /**
-     * ✅ childId + 날짜로 '그 child의 기기(serial)'에 해당하는 오디오 클립 조회
-     * 저장 규칙: devices/{serial}/records/{yyyyMMdd}/{file}
+     *  childId + 날짜로 '그 child의 기기(serial)'에 해당하는 오디오 클립 조회
      */
     @Transactional(readOnly = true)
     public List<AudioClip> getAudioClipsByChildAndDate(Long childId, LocalDate date) {
-        String serial = resolveSerialByChildId(childId);
         String dateStr = date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE); // yyyyMMdd
-        return audioClipRepository.findBySerialAndDateInPath(serial, dateStr);
+        return audioClipRepository.findByChildIdAndDateInPath(childId, dateStr);
     }
 
     /**
@@ -80,24 +78,4 @@ public class ConversationService {
         return getAudioClipsByChildAndDate(childId, date);
     }
 
-    /** 하루 대화 저장 + GPT 리포트 생성 */
-    @Transactional
-    public Conversation saveDailyConversationAndReport(Long childId, LocalDate date, String conversationText) {
-        Conversation conversation = new Conversation();
-        conversation.setChildId(childId);
-        conversation.setDate(date);
-        conversation.setConversationText(conversationText == null ? "" : conversationText.trim());
-        conversation = conversationRepository.save(conversation);
-
-        String report;
-        try {
-            String r = chatGPTService.generateDailyReportFromTranscript(conversationText == null ? "" : conversationText);
-            report = (r == null || r.isBlank()) ? "(리포트 생성 실패)" : r;
-        } catch (Exception e) {
-            report = "(리포트 생성 실패)";
-        }
-
-        conversation.setReportText(report);
-        return conversationRepository.save(conversation);
-    }
 }

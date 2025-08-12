@@ -41,7 +41,6 @@ public class ConversationJsonRequest {
         private String timestamp;                 // "2025-08-08T08:55:19.471037"
         private String file;                      // "20250808_173900.wav"
         private String text;                      // 세그먼트 텍스트
-
         private String topEmotion;                // "top_emotion"
         private Double topScore;                  // "top_score"
 

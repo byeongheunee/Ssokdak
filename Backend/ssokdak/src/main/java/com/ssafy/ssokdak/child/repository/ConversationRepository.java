@@ -17,4 +17,5 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
 
     // 자녀별 가장 최근 리포트 조회 (홈 or 대시보드)
     Optional<Conversation> findTopByChildIdOrderByDateDesc(Long childId);
+
 }
