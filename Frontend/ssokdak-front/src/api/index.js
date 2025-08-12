@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'http://i13a103.p.ssafy.io:8080', // 배포된 백엔드 서버 (강제 설정)
+  baseURL: import.meta.env.VITE_API_BASE_URL, // 배포된 백엔드 서버 (강제 설정)
   // NOTE: Content-Type은 요청별로 결정되도록 두며, 전역에서 강제하지 않는다
   timeout: 10000, // 10초 타임아웃 추가
   withCredentials: false, // CORS 요청 시 credentials 비활성화
