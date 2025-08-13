@@ -12,6 +12,8 @@ import Settings from './components/Settings.vue'
 const currentPage = ref('main') // 'main', 'login', 'signup', 'signup-step2', 'child-info', 'dashboard'
 const isLoggedIn = ref(false) // 로그인 상태를 false로 변경 (로그아웃 상태)
 const pageKey = ref(0) // 페이지 강제 리렌더링을 위한 키
+const userName = ref('사용자') // Header에 표시할 사용자명
+const mainPageRef = ref(null)
 
 // 초기 로그인 상태 확인
 const checkLoginStatus = () => {
@@ -27,6 +29,14 @@ const checkLoginStatus = () => {
 // 컴포넌트 마운트 시 로그인 상태 확인
 onMounted(() => {
   checkLoginStatus()
+  // 캐시된 사용자명 있으면 우선 표시
+  try {
+    const cached = localStorage.getItem('userInfo')
+    if (cached) {
+      const parsed = JSON.parse(cached)
+      if (parsed?.nickname) userName.value = parsed.nickname
+    }
+  } catch (e) {}
 })
 
 const showLoginPage = () => {
@@ -48,16 +58,8 @@ const showMainPage = (pageIndex = 0) => {
     return
   }
 
-  // 강제로 다른 페이지로 갔다가 메인페이지로 이동 (렌더링 강제)
-  if (currentPage.value === 'main') {
-    currentPage.value = 'temp'
-    setTimeout(() => {
-      currentPage.value = 'main'
-
-    }, 1)
-  } else {
-    currentPage.value = 'main'
-  }
+  // 불필요한 더블 렌더 제거: 바로 메인으로 전환
+  currentPage.value = 'main'
 
   // 메인페이지로 돌아갈 때 특정 섹션으로 스크롤하는 로직 추가 가능
 }
@@ -132,13 +134,34 @@ const handleLogout = async () => {
   await nextTick()
   showMainPage()
 }
+
+// Header에서 메인 섹션 네비게이션 요청 핸들러
+const handleHeaderNavigate = async (pageIndex) => {
+  if (currentPage.value !== 'main') {
+    currentPage.value = 'main'
+    await nextTick()
+  }
+  try {
+    mainPageRef.value?.scrollToPage?.(pageIndex)
+  } catch (e) {}
+}
 </script>
 
 <template>
   <div id="app">
+    <Header 
+      :isLoggedIn="isLoggedIn" 
+      :userName="userName" 
+      @navigate="handleHeaderNavigate" 
+      @navigateToPage="handlePageNavigation" 
+      @login="handleLogin" 
+      @signup="handleSignup" 
+      @logout="handleLogout" 
+    />
     <MainPage 
       v-if="currentPage === 'main'" 
       :isLoggedIn="isLoggedIn"
+      ref="mainPageRef"
       @show-login="showLoginPage"
       @show-signup="showSignupPage"
       @navigate-to-page="handlePageNavigation"

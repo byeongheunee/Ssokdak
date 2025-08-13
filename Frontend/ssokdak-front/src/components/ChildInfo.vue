@@ -1,7 +1,6 @@
 <template>
   <div class="child-info-page">
-    <!-- Header Component -->
-    <Header :isLoggedIn="isLoggedIn" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
+    <!-- Header moved to App.vue (fixed at top) -->
     
     <!-- Toast Component -->
     <Toast 
@@ -19,8 +18,8 @@
         <div class="title-underline"></div>
       </div>
       
-      <!-- Loading State -->
-      <div v-if="isLoading" class="loading-container">
+      <!-- Loading State: 최초 접근 시에만 전체 로딩 표시 -->
+      <div v-if="isInitialLoad && (isLoading || isGateLoading)" class="loading-container">
         <div class="loading-spinner"></div>
         <p>자녀 정보를 불러오는 중...</p>
       </div>
@@ -50,7 +49,7 @@
         <div class="children-grid">
           <!-- Existing Children Cards -->
           <div 
-            v-for="child in paginatedChildren" 
+            v-for="(child, idx) in paginatedChildren" 
             :key="child.childId" 
             class="child-card"
           >
@@ -71,12 +70,16 @@
             <div class="card-content" @click="goToDashboard(child.childId)">
               <!-- Child Profile Image -->
               <div class="child-image-container">
+                <div v-if="!child.profileImageUrl" class="image-skeleton"></div>
                 <img 
+                  v-show="!!child.profileImageUrl"
                   :src="child.profileImageUrl" 
                   :alt="child.childName" 
                   class="child-image" 
                   @error="handleImageError"
                   @load="handleImageLoad"
+                  loading="eager"
+                  fetchpriority="high"
                 />
               </div>
               
@@ -475,7 +478,7 @@ export default {
   data() {
     return {
       // 사용자 정보
-      userName: "",
+      userName: "사용자",
 
       // 자녀 정보 상태
       hasChildInfo: false,
@@ -513,6 +516,19 @@ export default {
       // 페이지네이션 관련 데이터
       currentPage: 1,
       itemsPerPage: 3,
+      // 스냅샷 캐시
+      snapshotLoaded: false,
+      // 전역 로딩 게이트 상태
+      isGateLoading: false,
+      gateTargetCount: 0,
+      gateLoadedCount: 0,
+      gateTimeoutId: null,
+      gateMaxWaitMs: 1200,
+      // 최초 접근 로딩 여부 (첫 페이지 진입 때만 전체 로딩 표시)
+      isInitialLoad: true,
+      // 이미지 캐시 (세션 내 재방문/페이지 이동 시 재사용)
+      imageCache: {},
+      imageCacheOrder: [], // LRU 비슷하게 간단 순서 관리
       
       // Toast 상태
       toast: {
@@ -631,10 +647,25 @@ export default {
     // 클릭 외부 영역에서 메뉴 닫기
     document.addEventListener('click', this.handleClickOutside)
 
-    // 사용자 정보 로드
-    await this.loadUser()
+    // 사용자 정보는 즉시 비차단 로드
+    this.loadUser()
 
-    // 자녀 정보 로드
+    // 1) 스냅샷 캐시가 있으면 즉시 렌더(UX 우선)
+    try {
+      const cached = localStorage.getItem('childrenSnapshot')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Array.isArray(parsed) && parsed.length >= 0) {
+          this.childrenList = parsed
+          this.hasChildInfo = this.childrenList.length > 0
+          this.snapshotLoaded = true
+          // 스냅샷이 붙었으니 보이는 카드의 이미지는 즉시 붙임(캐시 URL이면 바로 표시)
+          this.$nextTick(() => this.loadVisibleChildAssets())
+        }
+      }
+    } catch (e) {}
+
+    // 2) 백그라운드 최신화: Children → 보이는 카드 이미지 순으로
     await this.loadChildren()
   },
   beforeUnmount() {
@@ -644,11 +675,29 @@ export default {
   methods: {
     async loadUser() {
             try {
+                // 먼저 로컬스토리지에서 캐시된 사용자 정보 확인
+                const cachedUserInfo = localStorage.getItem('userInfo')
+                if (cachedUserInfo) {
+                    try {
+                        const parsed = JSON.parse(cachedUserInfo)
+                        if (parsed.nickname) {
+                            this.userName = parsed.nickname
+                        }
+                    } catch (e) {
+                        // JSON 파싱 실패 시 무시
+                    }
+                }
+
                 const response = await getUserInfo()
                 const data = response?.data || {}
                 const nickname = data.nickname || data.name || ''
                 this.userName = nickname
-                console.log("사용자 정보 로드 성공:", this.userName);
+
+                // 사용자 정보를 로컬스토리지에 캐시
+                localStorage.setItem('userInfo', JSON.stringify({
+                    nickname: nickname,
+                    email: data.email || ''
+                }))
             } catch (error) {
                 console.error('사용자 정보 로드 실패:', error)
             }
@@ -682,40 +731,17 @@ export default {
       try {
         this.isLoading = true
         const response = await getChildren()
-        console.log('자녀 목록 로드 성공:', response.data)
         
         this.childrenList = response.data
         this.hasChildInfo = this.childrenList.length > 0
         
-        // 각 자녀의 이미지와 감지어를 병렬로 가져옵니다.
-        const imagePromises = this.childrenList.map(async (child) => {
-          try {
-            const imageResponse = await getChildProfileImage(child.childId)
-            const blobUrl = URL.createObjectURL(imageResponse.data)
-            child.profileImageUrl = blobUrl // 이미지 URL을 새로운 속성에 저장
-          } catch (error) {
-            console.error(`자녀 ${child.childId}의 프로필 이미지 로드 실패:`, error)
-            child.profileImageUrl = '/images/baby_angel.png' // 실패 시 기본 이미지 설정
-          }
-        })
+        // 현재 페이지에 보이는 자녀 자원 로드
+        await this.loadVisibleChildAssets()
         
-        const detectWordsPromises = this.childrenList.map(async (child) => {
-          try {
-            const detectWordsResponse = await getDetectWords(child.childId)
-            console.log("감지어 로드 성공:", detectWordsResponse.data)
-            
-            child.detectWords = detectWordsResponse.data.map(word => ({
-              word: word.word,
-              detectWordId: word.detectWordId
-            }))
-          } catch (error) {
-            console.error('감지어 로드 실패:', error)
-            child.detectWords = []
-          }
-        })
-        
-        // 모든 비동기 작업이 완료될 때까지 기다립니다.
-        await Promise.all([...imagePromises, ...detectWordsPromises])
+        // 최신 스냅샷 캐시 저장 (이미지 URL 포함)
+        try {
+          localStorage.setItem('childrenSnapshot', JSON.stringify(this.childrenList))
+        } catch (e) {}
         
       } catch (error) {
         console.error('자녀 목록 로드 실패:', error)
@@ -723,6 +749,8 @@ export default {
         this.hasChildInfo = false
       } finally {
         this.isLoading = false
+        // 최초 접근 로딩 해제
+        this.isInitialLoad = false
       }
     },
 
@@ -750,7 +778,7 @@ export default {
       console.log('Signup clicked')
     },
     handleLogout() {
-      // 로그아웃 처리
+      // 로그아웃 처리를 부모(App.vue)에게 전달
       this.$emit('logout')
     },
     handleRegister() {
@@ -863,19 +891,133 @@ export default {
     goToPreviousPage() {
       if (this.hasPreviousPage) {
         this.currentPage--
+        // 새 페이지의 자원 로드 (전역 로딩은 최초만)
+        this.$nextTick(() => this.loadVisibleChildAssets())
         this.showCardMenu = null // 페이지 변경 시 메뉴 닫기
       }
     },
     goToNextPage() {
       if (this.hasNextPage) {
         this.currentPage++
+        // 새 페이지의 자원 로드 (전역 로딩은 최초만)
+        this.$nextTick(() => this.loadVisibleChildAssets())
         this.showCardMenu = null // 페이지 변경 시 메뉴 닫기
       }
     },
     goToPage(pageNumber) {
       if (pageNumber >= 1 && pageNumber <= this.totalPages) {
         this.currentPage = pageNumber
+        // 지정 페이지의 자원 로드
+        this.$nextTick(() => this.loadVisibleChildAssets())
         this.showCardMenu = null
+      }
+    },
+    // cleanupVisibleObjectURLs는 제거하여 이미 로드된 blob URL을 유지 (재로딩 방지)
+    async loadVisibleChildAssets() {
+      const startIndex = (this.currentPage - 1) * this.itemsPerPage
+      const endIndex = Math.min(startIndex + this.itemsPerPage, this.childrenList.length)
+      const visibleChildren = this.childrenList.slice(startIndex, endIndex)
+
+      // 전역 게이트: 보이는 카드 수 만큼 목표 설정, 게이트 시작
+      this.isGateLoading = true
+      this.gateTargetCount = visibleChildren.length
+      this.gateLoadedCount = 0
+      if (this.gateTimeoutId) clearTimeout(this.gateTimeoutId)
+      // 최대 대기시간(1.2s) 이후에는 강제 오픈해 체감 지연 방지
+      this.gateTimeoutId = setTimeout(() => {
+        this.isGateLoading = false
+      }, this.gateMaxWaitMs)
+
+      // 1) 이미지 우선 로드 (체감 속도 개선)
+      const imagePromises = visibleChildren.map(async (child) => {
+        // 캐시에 있으면 즉시 사용
+        const cached = this.getCachedImage(child.childId)
+        if (cached) {
+          child.profileImageUrl = cached
+          this.onGateItemLoaded()
+          return
+        }
+        // 이미 로드된 경우는 건너뜀
+        if (child.profileImageUrl && !String(child.profileImageUrl).startsWith('blob:') && child.profileImageUrl !== '/images/baby_angel.png') {
+          this.onGateItemLoaded()
+          return
+        }
+        try {
+          const imageResponse = await getChildProfileImage(child.childId)
+          const blobUrl = URL.createObjectURL(imageResponse.data)
+          child.profileImageUrl = blobUrl
+          this.setCachedImage(child.childId, blobUrl)
+          this.onGateItemLoaded()
+        } catch (error) {
+          child.profileImageUrl = '/images/baby_angel.png'
+          this.onGateItemLoaded()
+        }
+      })
+
+      // 2) 감지어는 카드 목록에서는 사용되지 않으므로 여기서는 로드하지 않음
+
+      await Promise.all(imagePromises)
+      // detectWordsPromises는 백그라운드에서 진행됨
+      // 다음 페이지 이미지 미리 불러와 UX 개선
+      this.prefetchNextPageImages()
+    },
+    async prefetchNextPageImages() {
+      const startIndexNext = this.currentPage * this.itemsPerPage
+      if (startIndexNext >= this.childrenList.length) return
+      const endIndexNext = Math.min(startIndexNext + this.itemsPerPage, this.childrenList.length)
+      const nextChildren = this.childrenList.slice(startIndexNext, endIndexNext)
+
+      const tasks = nextChildren.map(async (child) => {
+        // 캐시되어 있거나 이미 URL이 세팅되어 있으면 스킵
+        if (this.getCachedImage(child.childId)) return
+        if (child.profileImageUrl && child.profileImageUrl !== '/images/baby_angel.png') return
+        try {
+          const res = await getChildProfileImage(child.childId)
+          const url = URL.createObjectURL(res.data)
+          this.setCachedImage(child.childId, url)
+          // 다음 페이지 진입 시 즉시 보이도록 미리 할당
+          child.profileImageUrl = url
+        } catch (e) {
+          // 실패 시 스킵 (다음 진입에서 기본 이미지 처리됨)
+        }
+      })
+      try { await Promise.all(tasks) } catch (e) {}
+    },
+    onGateItemLoaded() {
+      this.gateLoadedCount += 1
+      if (this.gateLoadedCount >= this.gateTargetCount) {
+        this.isGateLoading = false
+        if (this.gateTimeoutId) {
+          clearTimeout(this.gateTimeoutId)
+          this.gateTimeoutId = null
+        }
+      }
+    },
+    getCachedImage(childId) {
+      const key = String(childId)
+      const url = this.imageCache[key]
+      if (url && typeof url === 'string') {
+        // 사용 시 최근 사용으로 갱신
+        this.imageCacheOrder = this.imageCacheOrder.filter(k => k !== key)
+        this.imageCacheOrder.push(key)
+        return url
+      }
+      return null
+    },
+    setCachedImage(childId, blobUrl) {
+      const key = String(childId)
+      this.imageCache[key] = blobUrl
+      this.imageCacheOrder = this.imageCacheOrder.filter(k => k !== key)
+      this.imageCacheOrder.push(key)
+      // 캐시 최대 50개 유지, 초과분은 해제
+      const MAX_CACHE = 50
+      while (this.imageCacheOrder.length > MAX_CACHE) {
+        const evictKey = this.imageCacheOrder.shift()
+        const evictUrl = this.imageCache[evictKey]
+        if (evictUrl && String(evictUrl).startsWith('blob:')) {
+          try { URL.revokeObjectURL(evictUrl) } catch (e) {}
+        }
+        delete this.imageCache[evictKey]
       }
     },
     closeModal() {
@@ -945,10 +1087,15 @@ export default {
       // 이미지 로드 실패 시 기본 이미지로 대체
       event.target.src = '/images/baby_angel.png'
       console.warn('프로필 이미지 로드 실패, 기본 이미지로 대체:', event.target.src)
+      const container = event.target?.parentElement
+      const sk = container?.querySelector?.('.image-skeleton')
+      if (sk) sk.style.display = 'none'
     },
     handleImageLoad(event) {
-      // 이미지 로드 성공 시 로그 (디버깅용)
-      console.log('프로필 이미지 로드 성공:', event.target.src)
+      // 이미지 로드 완료 시 스켈레톤 제거
+      const container = event.target?.parentElement
+      const sk = container?.querySelector?.('.image-skeleton')
+      if (sk) sk.style.display = 'none'
     },
     async addKeyword() {
       if (!this.newKeyword.trim()) {
@@ -1102,10 +1249,20 @@ export default {
             updateData.descriptions = [String(this.childInfo.descriptions).trim()]
           }
           
-          console.log('PUT /api/children payload:', updateData)
+
           
           await updateChild(this.editingChildId, updateData)
-          await this.loadChildren()
+          
+          // 전체 재로딩 대신 로컬 상태만 업데이트
+          const childIndex = this.childrenList.findIndex(child => child.childId === this.editingChildId)
+          if (childIndex !== -1) {
+            this.childrenList[childIndex].childName = updateData.childName
+            this.childrenList[childIndex].wakeWord = updateData.wakeWord
+            if (updateData.birth) this.childrenList[childIndex].birth = updateData.birth
+            if (updateData.gender) this.childrenList[childIndex].gender = updateData.gender
+            if (updateData.deviceSerialNumber) this.childrenList[childIndex].deviceSerialNumber = updateData.deviceSerialNumber
+          }
+          
           this.showToast('아기 정보가 수정되었습니다!', 'success')
           
         } else {
@@ -2473,6 +2630,18 @@ export default {
   justify-content: center;
 }
 
+.gate-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 0 16px 0;
+  z-index: 5;
+}
+
 .child-card {
   background: #07294E;
   border-radius: 20px;
@@ -2581,14 +2750,28 @@ export default {
   transition: background-color 0.3s ease;
 }
 
-.card-content:hover {
-  background-color: rgba(255, 255, 255, 0.05);
-}
+
 
 .child-image-container {
   margin: 15px 0 20px;
   display: flex;
   justify-content: center;
+  position: relative;
+}
+
+.image-skeleton {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, rgba(255,255,255,0.15) 25%, rgba(255,255,255,0.3) 37%, rgba(255,255,255,0.15) 63%);
+  background-size: 400% 100%;
+  animation: skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
 }
 
 .child-image {
@@ -2597,6 +2780,7 @@ export default {
   border-radius: 50%;
   object-fit: cover;
   border: 3px solid rgba(255, 255, 255, 0.2);
+  position: relative;
 }
 
 .child-name {

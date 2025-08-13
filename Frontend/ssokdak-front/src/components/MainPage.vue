@@ -1,14 +1,13 @@
 <template>
   <div class="main-page">
-    <!-- Header Component -->
-    <Header :isLoggedIn="isLoggedIn" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
+    <!-- Header moved to App.vue (fixed at top) -->
     
     <!-- Main Content 1 -->
     <div class="main-content">
       <!-- Left Section - Text Content -->
       <div class="text-section">
-        <div class="text-wrapper-2">아이의 속마음을</div>
-        <div class="text-wrapper-3">쏙 알아듣는 AI 애착인형</div>
+        <div class="text-wrapper-2">아이의 <span class="highlight-text">속</span>마음을</div>
+        <div class="text-wrapper-3"><span class="highlight-text">쏙</span> 알아듣는 AI 애착인형</div>
         <p class="description">
           아이와 자연스럽게 대화하며 감정을 분석하고
           <br />
@@ -690,6 +689,11 @@ export default {
   white-space: nowrap;
   margin-left: 0;
   text-align: left;
+}
+
+.highlight-text {
+  color: #E55A2B;
+  font-weight: 700;
 }
 
 .description {
