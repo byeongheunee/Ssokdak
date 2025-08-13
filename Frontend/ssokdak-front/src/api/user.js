@@ -9,6 +9,21 @@ function assertValidId(id, label = 'id') {
   }
 }
 
+function assertValidDate(date, label = 'date') {
+  if (date === undefined || date === null || date === 'null' || date === '') {
+    const msg = `[api] Invalid ${label}: ${date}`;
+    console.warn(msg);
+    throw new Error(msg);
+  }
+  // 허용 포맷: YYYY-MM-DD
+  const isValid = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  if (!isValid) {
+    const msg = `[api] Invalid ${label}: ${date}`;
+    console.warn(msg);
+    throw new Error(msg);
+  }
+}
+
 // 회원가입 API
 export function signup(userData) {
   return api.post('/api/users/signup', userData);
@@ -232,7 +247,7 @@ export function changeDeviceVoice(serialNumber, voiceType) {
 // 특정 날의 리포트 조회
 export function getChildReport(childId, date) {
   assertValidId(childId, 'childId');
-  assertValidId(date, 'date');
+  assertValidDate(date, 'date');
   return api.get(`/api/children/${childId}/date/${date}`)
 }
 

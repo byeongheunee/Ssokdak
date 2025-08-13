@@ -27,7 +27,12 @@
             <h2>Information</h2>
             <div class="profile-info">
               <div class="profile-image">
-                <img :src="childInfo.profileImage" :alt="childInfo.name" />
+                <img 
+                  :src="childInfo.profileImage" 
+                  :alt="childInfo.name" 
+                  @error="handleImageError"
+                  @load="handleImageLoad"
+                />
               </div>
               <div class="profile-details">
                 <h3>{{ childInfo.name }}</h3>
@@ -60,6 +65,7 @@
                     'other-month': !day.isCurrentMonth
                   }"
                   @click="selectDate(day)"
+                  :aria-busy="isInitialLoading ? 'true' : 'false'"
                 >
                   {{ day.day }}
                 </div>
@@ -73,13 +79,18 @@
           <h2>Daily Record</h2>
           <div class="date-navigation">
             <button @click="previousDay">‹</button>
-            <span>{{ formattedSelectedDate }}</span>
+            <span v-if="formattedSelectedDate">{{ formattedSelectedDate }}</span>
+            <span v-else>로딩 중…</span>
             <button @click="nextDay">›</button>
           </div>
           <div class="record-list">
+             <div v-if="dailyRecords.length === 0" class="no-records">
+               <p>녹음 목록이 없습니다.</p>
+             </div>
             <div 
+               v-else
               class="record-item" 
-              v-for="record in dailyRecords" 
+               v-for="record in visibleRecords" 
               :key="record.id"
             >
             <div class="record-content">
@@ -90,13 +101,10 @@
                 <div class="record-text">
                   <p>{{ getRecordText(record) }}</p>
                 </div>
-                <div class="record-actions">
-                  <button class="delete-btn" @click="deleteRecord(record)" title="녹음 기록 삭제">
-                    🗑️
-                  </button>
-                  <button class="download-btn">↓</button>
                 </div>
               </div>
+             <div v-if="visibleRecords.length < dailyRecords.length" style="text-align:center; margin-top:8px;">
+               <button @click="dailyRecordsPage++" style="border:none; background:#e9ecef; border-radius:6px; padding:6px 12px; cursor:pointer;">더 보기</button>
             </div>
           </div>
         </div>
@@ -131,11 +139,14 @@
 
             <div class="report-item">
               <div class="report-header">
-                <div class="report-icon">💬</div>
+                <div class="report-icon">💡</div>
                 <h3>추천 육아 방향</h3>
               </div>
               <div class="report-content">
-                <p>{{ dailyReport.pattern2 }}</p>
+                <ul v-if="Array.isArray(latestRecommendations)" class="recommend-list">
+                  <li v-for="(rec, idx) in latestRecommendations" :key="idx">{{ rec }}</li>
+                </ul>
+                <p v-else>{{ dailyReport.recommendations }}</p>
               </div>
             </div>
           </div>
@@ -172,39 +183,16 @@
     :duration="toast.duration"
   />
 
-  <!-- Confirm Modal -->
-  <Teleport to="body">
-    <div v-if="showConfirmModal" class="confirm-overlay" @click.self="cancelConfirm">
-      <div class="confirm-modal-container">
-        <!-- 모달 헤더 -->
-        <div class="confirm-header">
-          <h3 class="confirm-title">{{ confirmModal.title }}</h3>
-        </div>
-        
-        <!-- 모달 내용 -->
-        <div class="confirm-body">
-          <p class="confirm-message">{{ confirmModal.message }}</p>
-        </div>
-        
-        <!-- 모달 푸터 -->
-        <div class="confirm-footer">
-          <button @click="cancelConfirm" class="confirm-btn cancel">
-            {{ confirmModal.cancelText }}
-          </button>
-          <button @click="executeConfirm" class="confirm-btn confirm">
-            {{ confirmModal.confirmText }}
-          </button>
-        </div>
-      </div>
-    </div>
-  </Teleport>
+
 </template>
 
 <script>
 import { ref, onMounted } from 'vue';
+import api from '../api/index.js';
 import Header from './Header.vue';
 import Toast from './Toast.vue';
-import { getUserInfo, getChildDetail, getDetectWords, getChildReport, getLatestChildReport, getChildReportDates } from '../api/user.js';
+import { getUserInfo, getChildDetail, getDetectWords, getChildProfileImage, getChildReport, getLatestChildReport, getChildReportDates } from '../api/user.js';
+ 
 
 export default {
   name: 'Dashboard',
@@ -232,20 +220,29 @@ export default {
       
       // 현재 날짜 정보
       currentDate: new Date(),
-      selectedDate: new Date(), // Date 객체로 변경
+      selectedDate: null, // 초기에는 선택 안 함 → 초기 API 로딩 후 설정
       
       // 일일 기록
       dailyRecords: [],         //  { id, time, detectedKeyword }
       
-      // 일일 리포트   {highlight, pattern, pattern2}
+      // 일일 리포트   {highlight, pattern, recommendations}
       dailyReport: {
         highlight: '',
         pattern: '',
-        pattern2: ''
+        recommendations: ''
       },
+      // 현재 재생 중인 오디오 핸들 (직결 방식 토글 제어)
+      currentAudio: null,
+      currentAudioRecordId: null,
+      // UI 표현용 파생 데이터 (배열 추천 목록)
+      latestRecommendations: null,
       
        // 감정 상태 데이터    {angry, sad, happy, surprised, neutral, anxious}
        emotionData: {},
+       
+       // 대화 기록이 있는 날짜들
+       conversationDates: [],
+       conversationDatesSet: new Set(),
        
        // Toast 상태
        toast: {
@@ -255,16 +252,14 @@ export default {
          duration: 2000
        },
        
-       // 확인 모달 관련 데이터
-       showConfirmModal: false,
-       confirmModal: {
-         title: '',
-         message: '',
-         confirmText: '확인',
-         cancelText: '취소',
-         onConfirm: null,
-         onCancel: null
-       }
+        // 초기 로딩 상태
+        isInitialLoading: true,
+       // 일일 녹음 리스트 페이징
+       dailyRecordsPage: 1,
+       pageSize: 15,
+       // 리포트 응답 캐시
+       reportCache: new Map(),
+
     }
   },
   computed: {
@@ -287,35 +282,140 @@ export default {
         date.setDate(startDate.getDate() + i);
         const isCurrentMonth = date.getMonth() === month;
         
+        const formattedDate = this.formatDateToYYYYMMDD(date);
         days.push({
-          date: this.formatDateToYYYYMMDD(date),
+          date: formattedDate,
           day: date.getDate(),
           isCurrentMonth: isCurrentMonth,
-          isSelected: this.formatDateToYYYYMMDD(this.selectedDate) === this.formatDateToYYYYMMDD(date),
-          hasRecord: isCurrentMonth && [1, 3, 5, 7, 11, 16, 20].includes(date.getDate()) // 고정된 날짜에 기록 표시
+          isSelected: this.selectedDate ? this.formatDateToYYYYMMDD(this.selectedDate) === formattedDate : false,
+          hasRecord: isCurrentMonth && this.conversationDatesSet.has(formattedDate) // O(1)
         });
       }
       return days;
     },
     
     formattedSelectedDate() {
-      return this.formatDateToYYYYMMDD(this.selectedDate);
+       return this.selectedDate ? this.formatDateToYYYYMMDD(this.selectedDate) : '';
+    },
+    visibleRecords() {
+      const end = this.dailyRecordsPage * this.pageSize;
+      return this.dailyRecords.slice(0, end);
     }
+  },
+  
+  watch: {
+    // recommendations 문자열이 목록일 때의 표현을 위해 파생 데이터를 유지
   },
   async mounted() {
     // 로그인한 경우에만 사용자 정보를 가져옵니다
-    if (this.isLoggedIn) {
-      await this.fetchUserInfo();
-      const childId = localStorage.getItem('currentChildId')
+     try {
+       if (!this.isLoggedIn) return;
+       const childId = localStorage.getItem('currentChildId');
+
+       // 1) 최소 데이터 우선 수집
+       const p1 = this.fetchUserInfo();
+       const p2 = childId ? getLatestChildReport(childId) : null;
+       const [userInfoRes, latestRes] = await Promise.all([
+         p1,
+         p2
+       ]);
+
+       // latest 처리
+       if (latestRes?.data?.date) {
+         this.selectedDate = new Date(latestRes.data.date);
+       }
+       if (latestRes?.data) {
+         this.applyReport(latestRes.data);
+       }
+       this.$nextTick(() => this.drawEmotionChart());
+
+       // 2) 부가 데이터는 병렬 백그라운드
       if (childId) {
-        await this.fetchChildInfo(childId);
-        await this.fetchDailyReport(childId, this.formattedSelectedDate);
-      }
+         Promise.allSettled([
+           this.fetchChildInfo(childId),
+           this.fetchConversationDates(childId)
+         ]);
+       }
+     } finally {
+       this.isInitialLoading = false;
+     }
+   },
+  
+  beforeUnmount() {
+    // blob URL 정리 (메모리 누수 방지)
+    if (this.childInfo.profileImage && this.childInfo.profileImage.startsWith('blob:')) {
+      URL.revokeObjectURL(this.childInfo.profileImage);
     }
-    this.drawEmotionChart();
-    this.setTodayDate();
+    // 오디오 정리
+    if (this.currentAudio) {
+      try { this.currentAudio.pause(); this.currentAudio.src = ''; } catch (e) {}
+      this.currentAudio = null;
+      this.currentAudioRecordId = null;
+    }
   },
   methods: {
+    extractRecommendationsArray(reportText) {
+      const parsed = this.parseJsonFromPossiblyFencedString(reportText);
+      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.recommendations)) {
+        return parsed.recommendations;
+      }
+      if (Array.isArray(parsed)) return parsed;
+      return null;
+    },
+    parseReportText(reportText) {
+      const obj = this.parseJsonFromPossiblyFencedString(reportText);
+      if (obj && typeof obj === 'object') {
+        const highlight = obj.highlight || '';
+        const pattern = obj.pattern || '';
+        let recommendations = '';
+        if (Array.isArray(obj.recommendations)) {
+          recommendations = obj.recommendations.join('\n');
+        } else if (typeof obj.recommendations === 'string') {
+          recommendations = obj.recommendations;
+        }
+        return { highlight, pattern, recommendations };
+      }
+      const fallback = typeof reportText === 'string' ? this.stripMarkdownFences(reportText).trim() : '';
+      return { highlight: fallback, pattern: fallback, recommendations: fallback };
+    },
+    stripMarkdownFences(text) {
+      try {
+        if (typeof text !== 'string') return '';
+        const trimmed = text.trim();
+        const fenceMatch = trimmed.match(/^```(?:json|js|javascript)?\s*([\s\S]*?)\s*```$/i);
+        if (fenceMatch) return fenceMatch[1] || '';
+        return trimmed;
+      } catch (_) {
+        return '';
+      }
+    },
+    parseJsonFromPossiblyFencedString(text) {
+      try {
+        if (!text) return null;
+        if (typeof text === 'object') return text;
+        if (typeof text !== 'string') return null;
+        let s = text.trim();
+        // ```json ... ``` 형태 제거
+        const fence = s.match(/^```(?:json|js|javascript)?\s*([\s\S]*?)\s*```$/i);
+        if (fence) s = fence[1].trim();
+        // 직접 파싱 시도
+        if (s.startsWith('{') || s.startsWith('[')) {
+          return JSON.parse(s);
+        }
+        // 문자열 내 JSON 블록 추출 시도
+        const objMatch = s.match(/\{[\s\S]*\}/);
+        if (objMatch) {
+          return JSON.parse(objMatch[0]);
+        }
+        const arrMatch = s.match(/\[[\s\S]*\]/);
+        if (arrMatch) {
+          return JSON.parse(arrMatch[0]);
+        }
+        return null;
+      } catch (_) {
+        return null;
+      }
+    },
     // 사용자 정보 가져오기
     async fetchUserInfo() {
       try {
@@ -327,14 +427,43 @@ export default {
       }
     },
 
+    // 이미지 에러 핸들러
+    handleImageError(event) {
+      // 이미지 로드 실패 시 기본 이미지로 대체
+      event.target.src = '/images/baby_angel.png';
+      console.warn('프로필 이미지 로드 실패, 기본 이미지로 대체:', event.target.src);
+    },
+
+    // 이미지 로드 핸들러
+    handleImageLoad(event) {
+      // 이미지 로드 성공 시 로그 (디버깅용)
+      console.log('프로필 이미지 로드 성공:', event.target.src);
+    },
+
     // 아이 정보 가져오기
     async fetchChildInfo(childId) {
       try {
+        // 이전 blob URL 정리 (메모리 누수 방지)
+        if (this.childInfo.profileImage && this.childInfo.profileImage.startsWith('blob:')) {
+          URL.revokeObjectURL(this.childInfo.profileImage);
+        }
+        
         const response = await getChildDetail(childId);
         const detectWords = await getDetectWords(childId);
+        
+        // 프로필 이미지를 API로 가져와서 blob URL로 변환
+        let profileImageUrl = '/images/baby_angel.png'; // 기본 이미지
+        try {
+          const imageResponse = await getChildProfileImage(childId);
+          profileImageUrl = URL.createObjectURL(imageResponse.data);
+        } catch (imageError) {
+          console.error(`자녀 ${childId}의 프로필 이미지 로드 실패:`, imageError);
+          // 실패 시 기본 이미지 사용
+        }
+        
         this.childInfo = {
           name: response.data.childName,
-          profileImage: response.data.profileImagePath,
+          profileImage: profileImageUrl,
           toyType: response.data.wakeWord,
           category: detectWords.data.map(word => word.word).join(' / ')
         }
@@ -348,81 +477,122 @@ export default {
     // 일일 리포트 가져오기
     async fetchDailyReport(childId, date) {
       try {
+         // date가 null이면 최신 리포트를 가져옴 (Dashboard 진입 시)
+         if (!date) {
+           const response = await getLatestChildReport(childId);
+           const latestReport = response.data;
+           if (latestReport?.date) {
+             this.selectedDate = new Date(latestReport.date);
+           }
+           this.applyReport(latestReport);
+           return;
+         }
+        
+        // 특정 날짜의 리포트 가져오기
         const response = await getChildReport(childId, date);
         const todayReport = response.data;
         if (todayReport) {
-          this.dailyReport = {
-            highlight: todayReport.reportText,
-            pattern: todayReport.reportText,
-            pattern2: todayReport.reportText,
-          };
-          this.dailyRecords = todayReport.recordList;
-          this.emotionData = {
-            angry: todayReport.angerScore,
-            sad: todayReport.sadnessScore,
-            happy: todayReport.joyScore,
-            surprised: todayReport.surpriseScore,
-            neutral: todayReport.neutralScore,
-            anxious: todayReport.fearScore,
-          };
+          this.applyReport(todayReport);
         } else {
-          // 최신 리포트 가져오기
-          const response = await getLatestChildReport(childId);
-          const latestReport = response.data;
           this.dailyReport = {
-            highlight: latestReport.reportText,
-            pattern: latestReport.reportText,
-            pattern2: latestReport.reportText,
+            highlight: "해당 날짜에 데이터가 없습니다.",
+            pattern: "해당 날짜에 데이터가 없습니다.",
+            recommendations: "해당 날짜에 데이터가 없습니다.",
           };
-          this.dailyRecords = latestReport.recordList;
+          this.latestRecommendations = null;
+          this.dailyRecords = [];
           this.emotionData = {
-            angry: latestReport.angerScore,
-            sad: latestReport.sadnessScore,
-            happy: latestReport.joyScore,
-            surprised: latestReport.surpriseScore,
-            neutral: latestReport.neutralScore,
-            anxious: latestReport.fearScore,
+            angry: 0,
+            sad: 0,
+            happy: 0,
+            surprised: 0,
+            neutral: 0,
+            anxious: 0,
           };
         }
       } catch (err) {
         console.error('리포트 가져오기 실패:', err);
-        this.dailyReport = {
-          highlight: "존재하지 않음",
-          pattern: "존재하지 않음",
-          pattern2: "존재하지 않음",
+        const notFound = err && err.response && err.response.status === 404;
+        this.dailyReport = notFound ? {
+          highlight: "해당 날짜에 데이터가 없습니다.",
+          pattern: "해당 날짜에 데이터가 없습니다.",
+          recommendations: "해당 날짜에 데이터가 없습니다.",
+        } : {
+          highlight: "데이터를 불러올 수 없습니다.",
+          pattern: "데이터를 불러올 수 없습니다.",
+          recommendations: "데이터를 불러올 수 없습니다.",
         };
-        this.dailyRecords = [
-          {id: 1, time: "12:34", detectedKeyword: "엄마"},
-        ];
+        this.latestRecommendations = null;
+        this.dailyRecords = [];
         this.emotionData = {
-          angry: 0.3,
-          sad: 0.3,
-          happy: 0.15,
-          surprised: 0.1,
-          neutral: 0.1,
-          anxious: 0.05,
+          angry: 0,
+          sad: 0,
+          happy: 0,
+          surprised: 0,
+          neutral: 0,
+          anxious: 0,
         };
       }
     },
 
-    // 리포트 날짜 목록 가져오기
-    async fetchChildReportDates(childId) {
+    applyReport(report) {
+      if (!report) {
+        this.dailyReport = { highlight: '', pattern: '', recommendations: '' };
+        this.emotionData = { angry: 0, sad: 0, happy: 0, surprised: 0, neutral: 0, anxious: 0 };
+        this.dailyRecords = [];
+        this.dailyRecordsPage = 1;
+        return;
+      }
+      const parsed = this.parseReportText(report.reportText);
+      this.dailyReport = parsed;
+      this.latestRecommendations = this.extractRecommendationsArray(report.reportText);
+      this.emotionData = {
+        angry: report.angerScore,
+        sad: report.sadnessScore,
+        happy: report.joyScore,
+        surprised: report.surpriseScore,
+        neutral: report.neutralScore,
+        anxious: report.fearScore,
+      };
+      const mappedRecords = (report.audioClips || []).map((clip, i) => ({
+        id: clip.id || i + 1,
+        time: this.computeClipDuration(clip.startTime, clip.endTime),
+        detectedKeyword: (clip.detectedWord && clip.detectedWord.trim()) ? clip.detectedWord : "",
+        emotion: clip.emotion || "중립",
+        audioUrl: this.fixedAudioUrl(clip.audioUrl)
+      }));
+      const seenUrl = new Set();
+      const deduped = [];
+      for (const rec of mappedRecords) {
+        const url = rec && rec.audioUrl;
+        if (url) {
+          if (seenUrl.has(url)) continue; // 동일 URL은 첫 번째만 사용
+          seenUrl.add(url);
+          deduped.push(rec);
+        } else {
+          deduped.push(rec);
+        }
+      }
+      // key 충돌 방지를 위해 id 재할당
+      this.dailyRecords = deduped.map((rec, idx) => ({ ...rec, id: idx + 1 }));
+      this.dailyRecordsPage = 1;
+    },
+
+    // 대화 기록 날짜 목록 가져오기
+    async fetchConversationDates(childId) {
       try {
         const response = await getChildReportDates(childId);
-        this.calendarDays = response.data.map(date => ({
-          date: date,
-          day: new Date(date).getDate(),
-          isCurrentMonth: new Date(date).getMonth() === this.currentDate.getMonth(),
-          isSelected: date === this.formattedSelectedDate,
-          hasRecord: this.dailyRecords.some(record => record.date === date)
-        }));
-
-        console.log("리포트 날짜 목록:", this.calendarDays);
-
+        this.conversationDates = response.data || [];
+        this.conversationDatesSet = new Set(this.conversationDates);
+        console.log("대화 기록 날짜 목록:", this.conversationDates);
       } catch (err) {
-        console.error('리포트 날짜 목록 가져오기 실패:', err);
+        console.error('대화 기록 날짜 목록 가져오기 실패:', err);
+        this.conversationDates = [];
+        this.conversationDatesSet = new Set();
       }
     },
+
+
 
     // 로그아웃 이벤트 처리
     handleLogout() {
@@ -441,75 +611,252 @@ export default {
       this.$emit('navigate-to-page', 'login');
     },
     
-    formatDateToYYYYMMDD(date) {
+    formatDateToYYYYMMDD(value) {
+      // 허용: Date | string | null/undefined
+      if (!value) return '';
+      const date = value instanceof Date ? value : new Date(value);
+      if (isNaN(date.getTime())) return '';
       const year = date.getFullYear();
       const month = String(date.getMonth() + 1).padStart(2, '0');
       const day = String(date.getDate()).padStart(2, '0');
       return `${year}-${month}-${day}`;
     },
     
+    formatTimeFromDate(dateString) {
+      try {
+        const date = new Date(dateString);
+        const hours = String(date.getHours()).padStart(2, '0');
+        const minutes = String(date.getMinutes()).padStart(2, '0');
+        return `${hours}:${minutes}`;
+      } catch (error) {
+        console.error('시간 포맷팅 실패:', error);
+        return "00:00";
+      }
+    },
+    
+    computeClipDuration(startTime, endTime) {
+      try {
+        if (startTime == null || endTime == null) return '00:00';
+        const startSec = Number(startTime);
+        const endSec = Number(endTime);
+        if (isNaN(startSec) || isNaN(endSec) || endSec < startSec) {
+          return '00:00';
+        }
+        const diffSeconds = Math.floor(endSec - startSec);
+        const minutes = Math.floor(diffSeconds / 60);
+        const seconds = diffSeconds % 60;
+        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+      } catch (error) {
+        console.error('녹음 시간 계산 실패:', error);
+        return '00:00';
+      }
+    },
+    
     getRecordText(record) {
-      return `감지어 "${record.detectedKeyword}"가 감지된 음성 녹음입니다.`;
-    },
+       if (record.detectedKeyword && record.detectedKeyword.trim() !== "") {
+      return `감지어 "${record.detectedKeyword}" 이/가 감지된 음성 녹음입니다.`;
+       } else {
+         return `"${record.emotion}" 감정이 감지된 녹음입니다.`;
+       }
+     },
     
+    buildAudioUrl(pathOrUrl) {
+      if (!pathOrUrl) return null;
+      // axios 인스턴스의 baseURL 우선 사용 (환경변수 및 배포/개발 모두 대응)
+      const base = api?.defaults?.baseURL || import.meta.env.VITE_API_BASE_URL || window.location.origin || 'https://www.ssokdak.site';
+      const isAbsolute = /^https?:\/\//i.test(pathOrUrl);
+      if (isAbsolute) return pathOrUrl;
+      if (pathOrUrl.startsWith('/')) return `${base}${pathOrUrl}`;
+      return `${base}/${pathOrUrl}`;
+    },
+
     playRecording(record) {
-      console.log('녹음 재생:', record);
-      // TODO: 백엔드에서 받은 녹음 파일 재생 로직
-      // 예: this.playAudioFile(record.audioUrl);
-    },
-    
-    deleteRecord(record) {
-      this.showConfirm(
-        '녹음 기록 삭제',
-        `${record.time} 녹음 기록을 정말로 삭제하시겠습니까?`,
-        () => {
-          console.log('녹음 기록 삭제:', record);
-          
-          // 로컬 데이터에서 제거 (임시)
-          const index = this.dailyRecords.findIndex(r => r.id === record.id);
-          if (index !== -1) {
-            this.dailyRecords.splice(index, 1);
-            this.showToast('녹음 기록이 삭제되었습니다.', 'success');
+      try {
+        const url = record && record.audioUrl ? record.audioUrl : null;
+        if (!url) {
+          this.showToast('재생할 오디오 URL이 없습니다.', 'error');
+          return;
+        }
+
+        // 동일 항목 토글 재생/일시정지
+        if (this.currentAudio && this.currentAudioRecordId === record.id) {
+          if (!this.currentAudio.paused) {
+            this.currentAudio.pause();
+          } else {
+            this.currentAudio.play().catch(() => this.showToast('오디오 재생에 실패했습니다.', 'error'));
           }
-          
-          // TODO: 백엔드 API 호출하여 실제 DB에서 삭제
-          // this.deleteRecordFromDB(record.id);
-        },
-        '삭제'
-      );
+          return;
+        }
+
+        // 다른 재생 중 오디오 정리
+        if (this.currentAudio) {
+          try {
+            this.currentAudio.pause();
+            this.currentAudio.src = '';
+          } catch (e) {}
+          this.currentAudio = null;
+          this.currentAudioRecordId = null;
+        }
+        if (this.currentObjectUrl) {
+          URL.revokeObjectURL(this.currentObjectUrl);
+          this.currentObjectUrl = null;
+        }
+
+        const audio = new Audio(url);
+        audio.crossOrigin = 'anonymous';
+        audio.addEventListener('ended', () => {
+          this.currentAudio = null;
+          this.currentAudioRecordId = null;
+        });
+        audio.addEventListener('error', () => {
+          console.error('오디오 로드 에러 - URL:', url);
+          // URL 직접 재생 실패 시, blob으로 재시도
+          this.fetchAudioAsBlob(url)
+            .then((blobUrl) => {
+              if (!blobUrl) throw new Error('빈 blob');
+              const blobAudio = new Audio(blobUrl);
+              blobAudio.crossOrigin = 'anonymous';
+              blobAudio.addEventListener('ended', () => {
+                this.currentAudio = null;
+                this.currentAudioRecordId = null;
+                if (this.currentObjectUrl) {
+                  URL.revokeObjectURL(this.currentObjectUrl);
+                  this.currentObjectUrl = null;
+                }
+              });
+              blobAudio.addEventListener('error', () => {
+                this.showToast('오디오를 불러오는 중 문제가 발생했습니다.', 'error');
+                this.currentAudio = null;
+                this.currentAudioRecordId = null;
+              });
+              blobAudio.play().then(() => {
+                this.currentAudio = blobAudio;
+                this.currentAudioRecordId = record.id;
+              }).catch(() => {
+                this.showToast('오디오 재생에 실패했습니다.', 'error');
+              });
+            })
+            .catch(() => {
+              this.showToast('오디오를 불러오는 중 문제가 발생했습니다.', 'error');
+              this.currentAudio = null;
+              this.currentAudioRecordId = null;
+            });
+        });
+        audio.play().then(() => {
+          this.currentAudio = audio;
+          this.currentAudioRecordId = record.id;
+        }).catch(() => {
+          this.showToast('오디오 재생에 실패했습니다.', 'error');
+        });
+      } catch (e) {
+        console.error('오디오 재생 오류:', e);
+        this.showToast('오디오 재생 중 오류가 발생했습니다.', 'error');
+      }
+    },
+
+    fixedAudioUrl(pathOrUrl) {
+      if (!pathOrUrl) return '';
+      const BASE = 'http://i13a103.p.ssafy.io:8080';
+      let path = String(pathOrUrl);
+      if (/^https?:\/\//i.test(path)) {
+        try {
+          path = new URL(path).pathname;
+        } catch (e) {
+          // keep as-is
+        }
+      }
+      if (!path.startsWith('/')) path = '/' + path;
+      return BASE + path;
+    },
+
+    async fetchAudioAsBlob(url) {
+      try {
+        const token = localStorage.getItem('accessToken');
+        const res = await fetch(url, {
+          method: 'GET',
+          mode: 'cors',
+          headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        if (this.currentObjectUrl) {
+          URL.revokeObjectURL(this.currentObjectUrl);
+          this.currentObjectUrl = null;
+        }
+        const blobUrl = URL.createObjectURL(blob);
+        this.currentObjectUrl = blobUrl;
+        return blobUrl;
+      } catch (e) {
+        console.error('오디오 blob 요청 실패:', e);
+        return null;
+      }
     },
     
-    previousMonth() {
+
+    
+    async previousMonth() {
       const newDate = new Date(this.currentDate);
       newDate.setMonth(newDate.getMonth() - 1);
       this.currentDate = newDate;
+      
+      // 월이 변경되면 대화 기록 날짜들 다시 가져오기
+      const childId = localStorage.getItem('currentChildId');
+      if (childId) {
+        await this.fetchConversationDates(childId);
+      }
     },
     
-    nextMonth() {
+    async nextMonth() {
       const newDate = new Date(this.currentDate);
       newDate.setMonth(newDate.getMonth() + 1);
       this.currentDate = newDate;
+      
+      // 월이 변경되면 대화 기록 날짜들 다시 가져오기
+      const childId = localStorage.getItem('currentChildId');
+      if (childId) {
+        await this.fetchConversationDates(childId);
+      }
     },
     
-    previousDay() {
+    async previousDay() {
+      if (!this.selectedDate) return;
       const newDate = new Date(this.selectedDate);
       newDate.setDate(newDate.getDate() - 1);
       this.selectedDate = newDate;
       console.log('이전 날짜로 이동:', this.formatDateToYYYYMMDD(this.selectedDate));
+      
+      // 선택된 날짜의 데이터 가져오기
+      const childId = localStorage.getItem('currentChildId');
+      if (childId) {
+        await this.fetchDailyReport(childId, this.formatDateToYYYYMMDD(this.selectedDate));
+        this.drawEmotionChart(); // 감정 차트 다시 그리기
+      }
     },
     
-    nextDay() {
+    async nextDay() {
+      if (!this.selectedDate) return;
       const newDate = new Date(this.selectedDate);
       newDate.setDate(newDate.getDate() + 1);
       this.selectedDate = newDate;
       console.log('다음 날짜로 이동:', this.formatDateToYYYYMMDD(this.selectedDate));
+      
+      // 선택된 날짜의 데이터 가져오기
+      const childId = localStorage.getItem('currentChildId');
+      if (childId) {
+        await this.fetchDailyReport(childId, this.formatDateToYYYYMMDD(this.selectedDate));
+        this.drawEmotionChart(); // 감정 차트 다시 그리기
+      }
     },
     
-    selectDate(day) {
-      if (day.isCurrentMonth) {
+     async selectDate(day) {
+       if (!day.isCurrentMonth) return;
+       // 먼저 UI에 선택만 반영
         this.selectedDate = new Date(day.date);
-        console.log('선택된 날짜:', day.date);
-      }
+       const childId = localStorage.getItem('currentChildId');
+       if (!childId) return;
+       // 데이터 가져오기 (UI는 선택 유지)
+       await this.fetchDailyReport(childId, day.date);
+       this.drawEmotionChart();
     },
     
     setTodayDate() {
@@ -532,7 +879,11 @@ export default {
        const radius = 80;
        
        // 감정 데이터를 각도로 변환
-       const total = Object.values(this.emotionData).reduce((a, b) => a + b, 0);
+       const total = Object.values(this.emotionData).reduce((a, b) => a + (Number(b) || 0), 0);
+       if (!total) {
+         ctx.clearRect(0, 0, canvas.width, canvas.height);
+         return;
+       }
        let currentAngle = -Math.PI / 2;
        
        // 6가지 감정에 대한 색상 정의
@@ -611,44 +962,7 @@ export default {
        }, duration + 100) // 애니메이션 시간 고려
      },
      
-     // 확인 모달 관련 메서드
-     showConfirm(title, message, onConfirm, confirmText = '확인', cancelText = '취소') {
-       this.confirmModal = {
-         title,
-         message,
-         confirmText,
-         cancelText,
-         onConfirm,
-         onCancel: null
-       };
-       this.showConfirmModal = true;
-     },
-     
-     executeConfirm() {
-       if (this.confirmModal.onConfirm) {
-         this.confirmModal.onConfirm();
-       }
-       this.closeConfirm();
-     },
-     
-     cancelConfirm() {
-       if (this.confirmModal.onCancel) {
-         this.confirmModal.onCancel();
-       }
-       this.closeConfirm();
-     },
-     
-     closeConfirm() {
-       this.showConfirmModal = false;
-       this.confirmModal = {
-         title: '',
-         message: '',
-         confirmText: '확인',
-         cancelText: '취소',
-         onConfirm: null,
-         onCancel: null
-       };
-     }
+
   }
 }
 </script>
@@ -969,6 +1283,21 @@ export default {
   flex: 1;
   overflow-y: auto;
 }
+ 
+ .no-records {
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   height: 100%;
+   min-height: 200px;
+ }
+ 
+ .no-records p {
+   color: #999;
+   font-size: 14px;
+   text-align: center;
+   margin: 0;
+ }
 
 .record-item {
   display: flex;
@@ -1026,38 +1355,7 @@ export default {
   color: #333;
 }
 
-.record-actions {
-  display: flex;
-  gap: 8px;
-}
 
-.record-actions button {
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 50%;
-  background: #e9ecef;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  transition: background-color 0.2s;
-}
-
-.record-actions button:hover {
-  background: #dee2e6;
-}
-
-.delete-btn {
-  color: #dc3545;
-  font-size: 14px;
-}
-
-.delete-btn:hover {
-  background: #f8d7da !important;
-  color: #721c24;
-}
 
 /* Report and Emotion Container */
 .report-emotion-container {
@@ -1132,10 +1430,24 @@ export default {
 
 .report-content p {
   padding-left: 40px;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.5;
   color: #666;
   margin: 0;
+}
+
+/* Recommendations list styling */
+.recommend-list {
+  padding-left: 40px;
+  margin: 0;
+  list-style: disc;
+}
+
+.recommend-list li {
+  font-size: 15px;
+  line-height: 1.5;
+  color: #666;
+  margin-bottom: 6px;
 }
 
 .emotion-chart-wrapper {
@@ -1193,6 +1505,7 @@ export default {
 .emotion-percent {
   color: #666;
   font-weight: 600;
+  margin-left: 10px;
 }
 
 /* Responsive */
@@ -1240,145 +1553,5 @@ export default {
   }
 }
 
-/* Confirm Modal Styles */
-.confirm-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 10000;
-  backdrop-filter: blur(4px);
-}
 
-.confirm-modal-container {
-  background: #FFFFFF;
-  border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  width: 400px;
-  max-width: 90vw;
-  overflow: hidden;
-  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
-  animation: confirmModalSlide 0.3s ease-out;
-}
-
-@keyframes confirmModalSlide {
-  from {
-    opacity: 0;
-    transform: scale(0.9) translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-.confirm-header {
-  padding: 24px 24px 0px 24px;
-  text-align: center;
-}
-
-.confirm-title {
-  font-size: 20px;
-  font-weight: 700;
-  color: #07294E;
-  margin: 0;
-  margin-bottom: 8px;
-}
-
-.confirm-body {
-  padding: 16px 24px 24px 24px;
-  text-align: center;
-}
-
-.confirm-message {
-  font-size: 16px;
-  color: #333;
-  line-height: 1.5;
-  margin: 0;
-  word-break: keep-all;
-  white-space: pre-line;
-}
-
-.confirm-footer {
-  background: #F8F9FA;
-  padding: 16px 24px;
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  border-top: 1px solid #E5E5E5;
-}
-
-.confirm-btn {
-  padding: 10px 20px;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
-  min-width: 70px;
-}
-
-.confirm-btn.cancel {
-  background: #E5E5E5;
-  color: #666;
-}
-
-.confirm-btn.cancel:hover {
-  background: #D0D0D0;
-  color: #333;
-  transform: translateY(-1px);
-}
-
-.confirm-btn.confirm {
-  background: #E74C3C;
-  color: white;
-  box-shadow: 0 2px 8px rgba(231, 76, 60, 0.2);
-}
-
-.confirm-btn.confirm:hover {
-  background: #C0392B;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(231, 76, 60, 0.3);
-}
-
-/* Confirm Modal Responsive */
-@media (max-width: 480px) {
-  .confirm-modal-container {
-    width: 320px;
-  }
-  
-  .confirm-header {
-    padding: 20px 20px 0px 20px;
-  }
-  
-  .confirm-title {
-    font-size: 18px;
-  }
-  
-  .confirm-body {
-    padding: 14px 20px 20px 20px;
-  }
-  
-  .confirm-message {
-    font-size: 15px;
-  }
-  
-  .confirm-footer {
-    padding: 14px 20px;
-    gap: 10px;
-  }
-  
-  .confirm-btn {
-    font-size: 13px;
-    padding: 8px 16px;
-    min-width: 60px;
-  }
-}
 </style>
