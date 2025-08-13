@@ -228,7 +228,9 @@
                 <label class="field-title">시리얼 넘버</label>
                 <div class="serial-input-container">
                   <input v-model="deviceInfo.deviceSerialNumber" type="text" placeholder="시리얼 넘버를 입력하세요" />
-                  <button class="lookup-btn">조회</button>
+                  <button class="lookup-btn" @click="verifySerialNumber" :disabled="isVerifying">
+                    {{ isVerifying ? '조회 중...' : '조회' }}
+                  </button>
                 </div>
               </div>
             </div>
@@ -403,13 +405,60 @@
         </div>
       </div>
     </Teleport>
+
+    <!-- Serial Verification Modal -->
+    <Teleport to="body">
+      <div v-if="showSerialModal" class="serial-overlay" @click.self="closeSerialModal">
+        <div class="serial-modal-container">
+          <!-- 모달 헤더 -->
+          <div class="serial-header">
+            <h3 class="serial-title">시리얼 넘버 조회 결과</h3>
+            <button @click="closeSerialModal" class="serial-close-btn">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 6L18 18M6 18L18 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+          
+          <!-- 모달 내용 -->
+          <div class="serial-body">
+            <div class="serial-icon" :class="{ success: serialModal.isSuccess, error: !serialModal.isSuccess }">
+              <svg v-if="serialModal.isSuccess" width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M9 12L11 14L15 10M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <svg v-else width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 9V13M12 17H12.01M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            
+            <h4 class="serial-result-title" :class="{ success: serialModal.isSuccess, error: !serialModal.isSuccess }">
+              {{ serialModal.isSuccess ? '조회 성공' : '조회 실패' }}
+            </h4>
+            
+            <p class="serial-message">{{ serialModal.message }}</p>
+            
+            <div v-if="serialModal.serial" class="serial-info">
+              <span class="serial-label">시리얼 넘버:</span>
+              <span class="serial-value" :class="{ success: serialModal.isSuccess, error: !serialModal.isSuccess }">{{ serialModal.serial }}</span>
+            </div>
+          </div>
+          
+          <!-- 모달 푸터 -->
+          <div class="serial-footer">
+            <button @click="closeSerialModal" class="serial-btn confirm">
+              확인
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script>
 import Header from './Header.vue'
 import Toast from './Toast.vue'
-import { getUserInfo, getChildren, createChild, updateChild, deleteChild as deleteChildApi, addDetectWord, getDetectWords, getChildDetail, getChildDescriptions, getChildProfileImage, deleteDetectWord  } from '../api/user'
+import { getUserInfo, getChildren, createChild, updateChild, deleteChild as deleteChildApi, addDetectWord, getDetectWords, getChildDetail, getChildDescriptions, getChildProfileImage, deleteDetectWord, verifySerial  } from '../api/user'
 
 export default {
   props: {
@@ -493,7 +542,16 @@ export default {
         cancelText: '취소',
         onConfirm: null,
         onCancel: null
-      }
+      },
+      
+      // 시리얼 조회 모달 관련 데이터
+      showSerialModal: false,
+      serialModal: {
+        isSuccess: false,
+        message: '',
+        serial: ''
+      },
+      isVerifying: false
     }
   },
   computed: {
@@ -1256,10 +1314,61 @@ export default {
       this.confirmModal = {
         title: '',
         message: '',
-        confirmText: '확인',
-        cancelText: '취소',
+        confirmText: '취소',
         onConfirm: null,
         onCancel: null
+      };
+    },
+    
+    // 시리얼 넘버 조회 메서드
+    async verifySerialNumber() {
+      const serialNumber = this.deviceInfo.deviceSerialNumber?.trim();
+      
+      if (!serialNumber) {
+        this.showToast('시리얼 넘버를 입력해주세요.', 'error');
+        return;
+      }
+      
+      this.isVerifying = true;
+      
+      try {
+        const response = await verifySerial(serialNumber);
+        const data = response.data;
+        
+        this.serialModal = {
+          isSuccess: data.ok,
+          message: data.message,
+          serial: data.serial || serialNumber
+        };
+        
+        this.showSerialModal = true;
+        
+      } catch (error) {
+        console.error('시리얼 넘버 조회 실패:', error);
+        
+        // 404나 400 에러의 경우 등록되지 않은 시리얼로 처리
+        if (error.response?.status === 404 || error.response?.status === 400) {
+          this.serialModal = {
+            isSuccess: false,
+            message: '등록되지 않은 시리얼입니다.',
+            serial: null
+          };
+          this.showSerialModal = true;
+        } else {
+          this.showToast('시리얼 넘버 조회 중 오류가 발생했습니다.', 'error');
+        }
+      } finally {
+        this.isVerifying = false;
+      }
+    },
+    
+    // 시리얼 조회 모달 닫기
+    closeSerialModal() {
+      this.showSerialModal = false;
+      this.serialModal = {
+        isSuccess: false,
+        message: '',
+        serial: ''
       };
     }
   }
@@ -2108,6 +2217,251 @@ export default {
   }
 }
 
+/* Serial Verification Modal Styles */
+.serial-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10001;
+  backdrop-filter: blur(4px);
+}
+
+.serial-modal-container {
+  background: #FFFFFF;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  width: 380px;
+  max-width: 90vw;
+  overflow: hidden;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  animation: serialModalSlide 0.3s ease-out;
+}
+
+@keyframes serialModalSlide {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.serial-header {
+  padding: 20px 20px 0px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.serial-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #07294E;
+  margin: 0;
+}
+
+.serial-close-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 50%;
+  color: #666;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.serial-close-btn:hover {
+  background-color: #f5f5f5;
+  color: #333;
+}
+
+.serial-body {
+  padding: 20px;
+  text-align: center;
+}
+
+.serial-icon {
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: center;
+}
+
+.serial-result-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 12px 0;
+}
+
+.serial-result-title.success {
+  color: #22C55E;
+}
+
+.serial-result-title.error {
+  color: #EF4444;
+}
+
+.serial-message {
+  font-size: 14px;
+  color: #666;
+  line-height: 1.5;
+  margin: 0 0 16px 0;
+  word-break: keep-all;
+}
+
+.serial-info {
+  background: #F8F9FA;
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.serial-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #666;
+}
+
+.serial-value {
+  font-size: 14px;
+  font-weight: 600;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.serial-value.success {
+  color: #22C55E;
+  background: #F0FDF4;
+}
+
+.serial-value.error {
+  color: #EF4444;
+  background: #FEF2F2;
+}
+
+.serial-footer {
+  background: #F8F9FA;
+  padding: 14px 20px;
+  display: flex;
+  justify-content: center;
+  border-top: 1px solid #E5E5E5;
+}
+
+.serial-btn {
+  padding: 10px 28px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.serial-btn.confirm {
+  background: #07294E;
+  color: white;
+  box-shadow: 0 2px 8px rgba(7, 41, 78, 0.2);
+}
+
+.serial-btn.confirm:hover {
+  background: #0a3558;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(7, 41, 78, 0.3);
+}
+
+/* Serial Modal Responsive */
+@media (max-width: 768px) {
+  .serial-modal-container {
+    width: 340px;
+  }
+  
+  .serial-header {
+    padding: 18px 18px 0px 18px;
+  }
+  
+  .serial-title {
+    font-size: 16px;
+  }
+  
+  .serial-body {
+    padding: 18px;
+  }
+  
+  .serial-result-title {
+    font-size: 15px;
+  }
+  
+  .serial-message {
+    font-size: 13px;
+  }
+  
+  .serial-footer {
+    padding: 12px 18px;
+  }
+  
+  .serial-btn {
+    font-size: 13px;
+    padding: 9px 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .serial-modal-container {
+    width: 300px;
+  }
+  
+  .serial-header {
+    padding: 16px 16px 0px 16px;
+  }
+  
+  .serial-title {
+    font-size: 15px;
+  }
+  
+  .serial-body {
+    padding: 16px;
+  }
+  
+  .serial-result-title {
+    font-size: 14px;
+  }
+  
+  .serial-message {
+    font-size: 12px;
+  }
+  
+  .serial-info {
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+    padding: 10px 12px;
+  }
+  
+  .serial-footer {
+    padding: 10px 16px;
+  }
+  
+  .serial-btn {
+    font-size: 12px;
+    padding: 8px 20px;
+  }
+}
+
 /* Children Grid Styles */
 .children-grid {
   display: grid;
@@ -2700,9 +3054,16 @@ export default {
   box-sizing: border-box;
 }
 
-.lookup-btn:hover {
+.lookup-btn:hover:not(:disabled) {
   background: #D4EDFF;
   border-color: #07294E;
+}
+
+.lookup-btn:disabled {
+  background: #f5f5f5;
+  color: #999;
+  cursor: not-allowed;
+  border-color: #ddd;
 }
 
 .keywords-section {

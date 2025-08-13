@@ -247,3 +247,8 @@ export function getChildReportDates(childId) {
   assertValidId(childId, 'childId');
   return api.get(`/api/children/${childId}/conversations`);
 }
+
+// 시리얼 넘버 조회
+export function verifySerial(serialNumber) {
+  return api.get(`/api/device/verify?serial=${serialNumber}`);
+}
