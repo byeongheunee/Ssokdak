@@ -140,160 +140,169 @@
     </div>
 
     <!-- Registration Modal -->
-    <div v-if="showModal" class="modal-overlay" @click="closeModal">
-      <div class="modal-container" @click.stop>
-        <!-- Close Button -->
-        <button class="modal-close-btn" @click="closeModal">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M6 6L18 18M6 18L18 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
-        <!-- Left Section - Profile -->
-        <div class="modal-left">
-          <div class="profile-section">
-            <h3 class="profile-title">Profile</h3>
-            
-            <!-- Profile Image -->
-            <div class="profile-image-container">
-              <div 
-                class="profile-image" 
-                :class="{ 'disabled': isEditMode }" 
-                @click="!isEditMode && selectProfileImage()"
-                title="아기 프로필 사진 선택"
-              >
-                <img v-if="profileImageUrl" :src="profileImageUrl" alt="Profile" />
-                <div v-else class="profile-placeholder">
-                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
-                    <path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" fill="#ccc"/>
-                    <path d="M12 14C7.58172 14 4 17.5817 4 22H20C20 17.5817 16.4183 14 12 14Z" fill="#ccc"/>
-                  </svg>
+    <Teleport to="body">
+      <div v-if="showModal" class="modal-overlay" @click="closeModal">
+        <div class="modal-container" @click.stop>
+          <!-- Close Button -->
+          <button class="modal-close-btn" @click="closeModal">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M6 6L18 18M6 18L18 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <!-- Left Section - Profile -->
+          <div class="modal-left">
+            <div class="profile-section">
+              <h3 class="profile-title">Profile</h3>
+              
+              <!-- Profile Image -->
+              <div class="profile-image-container">
+                <div 
+                  class="profile-image" 
+                  :class="{ 'disabled': isEditMode }" 
+                  @click="!isEditMode && selectProfileImage()"
+                  title="아기 프로필 사진 선택"
+                >
+                  <img v-if="profileImageUrl" :src="profileImageUrl" alt="Profile" />
+                  <div v-else class="profile-placeholder">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+                      <path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" fill="#ccc"/>
+                      <path d="M12 14C7.58172 14 4 17.5817 4 22H20C20 17.5817 16.4183 14 12 14Z" fill="#ccc"/>
+                    </svg>
+                  </div>
                 </div>
               </div>
-            </div>
-            <p v-if="isEditMode" class="description" style="text-align:center; margin-top:6px;">
-              현재 화면에서는 이미지 변경이 지원되지 않습니다.
-            </p>
+              <p v-if="isEditMode" class="description" style="text-align:center; margin-top:6px;">
+                현재 화면에서는 이미지 변경이 지원되지 않습니다.
+              </p>
 
-            <!-- Name Input -->
-            <div class="input-group">
-              <label>이름</label>
-              <input v-model="childInfo.childName" type="text" placeholder="아이 이름을 입력하세요" />
-            </div>
+              <!-- Name Input -->
+              <div class="input-group">
+                <label>이름</label>
+                <input v-model="childInfo.childName" type="text" placeholder="아이 이름을 입력하세요" />
+              </div>
 
-            <!-- Age and Gender -->
-            <div class="age-gender-container">
-              <div class="input-group half">
-                <label>생년월일</label>
-                <div class="custom-date-input" @click="openCalendar">
-                  <input 
-                    v-model="formattedBirthDate" 
-                    type="text" 
-                    :placeholder="formattedBirthDate ? '' : '선택'" 
-                    readonly
-                    class="date-display-input"
-                  />
-                  <svg class="calendar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M8 2V6M16 2V6M3 10H21M5 4H19C20.1046 4 21 4.89543 21 6V20C21 21.1046 20.1046 22 19 22H5C3.89543 22 3 21.1046 3 20V6C3 4.89543 3.89543 4 5 4Z" stroke="#666" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                  </svg>
+              <!-- Age and Gender -->
+              <div class="age-gender-container">
+                <div class="input-group half">
+                  <label>생년월일</label>
+                  <div class="custom-date-input" @click="openCalendar">
+                    <input 
+                      v-model="formattedBirthDate" 
+                      type="text" 
+                      :placeholder="formattedBirthDate ? '' : '선택'" 
+                      readonly
+                      class="date-display-input"
+                    />
+                    <svg class="calendar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M8 2V6M16 2V6M3 10H21M5 4H19C20.1046 4 21 4.89543 21 6V20C21 21.1046 20.1046 22 19 22H5C3.89543 22 3 21.1046 3 20V6C3 4.89543 3.89543 4 5 4Z" stroke="#666" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+                </div>
+                <div class="input-group half">
+                  <label>성별</label>
+                  <div class="gender-buttons">
+                    <button 
+                      :class="['gender-btn', { active: childInfo.gender === 'MALE' }]"
+                      @click="childInfo.gender = 'MALE'"
+                    >남</button>
+                    <button 
+                      :class="['gender-btn', { active: childInfo.gender === 'FEMALE' }]"
+                      @click="childInfo.gender = 'FEMALE'"
+                    >여</button>
+                  </div>
                 </div>
               </div>
-              <div class="input-group half">
-                <label>성별</label>
-                <div class="gender-buttons">
-                  <button 
-                    :class="['gender-btn', { active: childInfo.gender === 'MALE' }]"
-                    @click="childInfo.gender = 'MALE'"
-                  >남</button>
-                  <button 
-                    :class="['gender-btn', { active: childInfo.gender === 'FEMALE' }]"
-                    @click="childInfo.gender = 'FEMALE'"
-                  >여</button>
-                </div>
-              </div>
-            </div>
 
-            <!-- Personality -->
-            <div class="input-group">
-              <label>성향</label>
-              <textarea v-model="childInfo.descriptions" placeholder="아이의 성향을 입력하세요"></textarea>
+              <!-- Personality -->
+              <div class="input-group">
+                <label>성향</label>
+                <textarea v-model="childInfo.descriptions" placeholder="아이의 성향을 입력하세요"></textarea>
+                <p class="description">
+                  <!-- 성격: 조용하고 낯가림이 있지만, 익숙한 사람에게는 밝고 따뜻한 면이 있음<br> -->
+                  예시) 성격, 특성, 좋아하는 것, 싫어하는 것 등<br>
+                  - 특성: 관찰력이 좋고, 말을 천천히 하지만 표현은 정확함.<br>
+                  - 좋아하는 것: 꽃, 인형놀이, 색칠하기<br>
+                  <!-- 싫어하는 것: 낯선 사람, 여름 -->
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- Right Section - Additional Info -->
-        <div class="modal-right">
-          <div class="info-section">
-            <h3 class="section-title">{{ isEditMode ? '아기 정보 수정하기' : '인형 정보 등록' }}</h3>
+          <!-- Right Section - Additional Info -->
+          <div class="modal-right">
+            <div class="info-section">
+              <h3 class="section-title">{{ isEditMode ? '아기 정보 수정하기' : '인형 정보 등록' }}</h3>
 
-            <!-- Serial Number -->
-            <div class="input-group">
-              <div class="title-input-row">
-                <label class="field-title">시리얼 넘버</label>
-                <div class="serial-input-container">
-                  <input v-model="deviceInfo.deviceSerialNumber" type="text" placeholder="시리얼 넘버를 입력하세요" />
-                  <button class="lookup-btn" @click="verifySerialNumber" :disabled="isVerifying">
-                    {{ isVerifying ? '조회 중...' : '조회' }}
-                  </button>
+              <!-- Serial Number -->
+              <div class="input-group">
+                <div class="title-input-row">
+                  <label class="field-title">시리얼 넘버</label>
+                  <div class="serial-input-container">
+                    <input v-model="deviceInfo.deviceSerialNumber" type="text" placeholder="시리얼 넘버를 입력하세요" />
+                    <button class="lookup-btn" @click="verifySerialNumber" :disabled="isVerifying">
+                      {{ isVerifying ? '조회 중...' : '조회' }}
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <!-- Wake Word -->
-            <div class="input-group">
-              <div class="title-input-row">
-                <label class="field-title">시동어</label>
-                <input v-model="deviceInfo.wakeWord" type="text" placeholder="시동어를 입력하세요" />
+              <!-- Wake Word -->
+              <div class="input-group">
+                <div class="title-input-row">
+                  <label class="field-title">시동어</label>
+                  <input v-model="deviceInfo.wakeWord" type="text" placeholder="시동어를 입력하세요" />
+                </div>
+                <p class="description aligned">아이가 인형에게 말을 걸 때 대화를 시작하도록 유도하는<br>'말 걸기 신호어'를 의미합니다.</p>
               </div>
-              <p class="description aligned">아이가 인형에게 말을 걸 때 대화를 시작하도록 유도하는<br>'말 걸기 신호어'를 의미합니다.</p>
-            </div>
 
-            <!-- Detection Keywords -->
-            <div class="input-group">
-              <div class="title-input-row">
-                <label class="field-title">감지어</label>
-                <p class="description inline">감지어는 기본적으로 욕설, 폭력, 우울 등의 카테고리 내에서<br>'쏙닥' 연구팀이 설정한 위험 단어들이 포함되어 있습니다.</p>
-              </div>
-              
-              <div class="keywords-section aligned">
-                <label class="sub-label aligned">추가 감지어 등록</label>
-                <div class="keyword-input-container">
-                  <input v-model="newKeyword" type="text" placeholder="" />
-                  <button class="add-keyword-btn" @click="addKeyword">등록</button>
+              <!-- Detection Keywords -->
+              <div class="input-group">
+                <div class="title-input-row">
+                  <label class="field-title">감지어</label>
+                  <p class="description inline">감지어는 기본적으로 욕설, 폭력, 우울 등의 카테고리 내에서<br>'쏙닥' 연구팀이 설정한 위험 단어들이 포함되어 있습니다.</p>
                 </div>
                 
-                <!-- Selected Keywords -->
-                <div class="selected-keywords">
-                  <span 
-                    v-for="(keyword, index) in selectedKeywords" 
-                    :key="index" 
-                    class="keyword-tag"
-                  >
-                    {{ keyword.word }}
-                    <button @click="removeKeyword(index)" class="remove-btn">×</button>
-                  </span>
+                <div class="keywords-section aligned">
+                  <label class="sub-label aligned">추가 감지어 등록</label>
+                  <div class="keyword-input-container">
+                    <input v-model="newKeyword" type="text" placeholder="" />
+                    <button class="add-keyword-btn" @click="addKeyword">등록</button>
+                  </div>
+                  
+                  <!-- Selected Keywords -->
+                  <div class="selected-keywords">
+                    <span 
+                      v-for="(keyword, index) in selectedKeywords" 
+                      :key="index" 
+                      class="keyword-tag"
+                    >
+                      {{ keyword.word }}
+                      <button @click="removeKeyword(index)" class="remove-btn">×</button>
+                    </span>
+                  </div>
                 </div>
+
+                <p class="keyword-description aligned">
+                  감지어는 명사형으로 등록하면,<br>
+                  AI가 형태소를 분석해 해당 단어의 다양한 활용형을 모두 감지할 수 있습니다.<br>
+                  예) '울음' → '울어', '울었어', '울고' 등
+                </p>
               </div>
 
-              <p class="keyword-description aligned">
-                감지어는 명사형으로 등록하면,<br>
-                AI가 형태소를 분석해 해당 단어의 다양한 활용형을 모두 감지할 수 있습니다.<br>
-                예) '울음' → '울어', '울었어', '울고' 등
-              </p>
-            </div>
-
-            <!-- Save Button -->
-            <div class="modal-actions">
-              <button class="save-button" @click="saveChildInfo" :disabled="isSaving">
-                {{ isSaving ? '저장 중...' : (isEditMode ? '수정' : '저장') }}
-              </button>
+              <!-- Save Button -->
+              <div class="modal-actions">
+                <button class="save-button" @click="saveChildInfo" :disabled="isSaving">
+                  {{ isSaving ? '저장 중...' : (isEditMode ? '수정' : '저장') }}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- Hidden file input -->
-        <input ref="fileInput" type="file" @change="handleFileSelect" accept="image/*" style="display: none" />
+          <!-- Hidden file input -->
+          <input ref="fileInput" type="file" @change="handleFileSelect" accept="image/*" style="display: none" />
+        </div>
       </div>
-    </div>
+    </Teleport>
 
     <!-- Custom Calendar Modal -->
     <Teleport to="body">
@@ -570,6 +579,7 @@ export default {
       isVerifying: false
     }
   },
+  
   computed: {
     // 현재 페이지에 표시할 아기 리스트
     paginatedChildren() {
@@ -2955,14 +2965,14 @@ export default {
   font-size: 24px;
   font-weight: 700;
   color: #07294E;
-  margin-bottom: 30px;
+  margin-bottom: 20px;
   text-align: center;
 }
 
 .profile-image-container {
   display: flex;
   justify-content: center;
-  margin-bottom: 30px;
+  margin-bottom: 20px;
 }
 
 .profile-image {
@@ -3017,6 +3027,15 @@ export default {
   margin-bottom: 16px;
 }
 
+.input-group .description {
+  font-size: 11px;
+  color: #666;
+  line-height: 1.6;
+  margin-left: 6px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
 .input-group.half {
   flex: 1;
 }
@@ -3066,7 +3085,7 @@ export default {
   font-size: 16px;
   font-weight: 600;
   color: #333;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
   text-align: left;
 }
 
@@ -3099,6 +3118,8 @@ export default {
   height: 80px;
   resize: vertical;
 }
+
+/* (reverted) 제거된 personality-hint 스타일 */
 
 .age-gender-container {
   display: flex;
