@@ -3,6 +3,7 @@ package com.ssafy.ssokdak.child.dto;
 import lombok.Builder;
 import lombok.Getter;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Getter
@@ -19,7 +20,7 @@ public class ConversationReportResponse {
     private Float neutralScore;
 
     private Long durationSeconds;
-
+    private LocalDate date;
     private List<AudioClipResponse> audioClips;
 
     @Getter
