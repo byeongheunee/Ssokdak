@@ -119,10 +119,8 @@ export default {
             ],
             // 샘플 미리듣기(테스트 모드 : /public/audio 경로 권장)
             voiceSamples: {
-                // A: import.meta.env.VITE_API_BASE_URL + "/audio/A.wav",
-                // D: import.meta.env.VITE_API_BASE_URL + "/audio/D.wav",
-                A: "http://i13a103.p.ssafy.io:8080/audio/A.wav",
-                D: "http://i13a103.p.ssafy.io:8080/audio/D.wav",
+                A: import.meta.env.VITE_API_BASE_URL + "/audio/A.wav",
+                D: import.meta.env.VITE_API_BASE_URL + "/audio/D.wav"
             },
             deviceInfo: {
                 serialNumber: "",
