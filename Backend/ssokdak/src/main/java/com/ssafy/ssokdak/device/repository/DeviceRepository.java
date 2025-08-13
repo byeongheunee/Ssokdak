@@ -7,4 +7,5 @@ import java.util.Optional;
 
 public interface DeviceRepository extends JpaRepository<Device, Long> {
     Optional<Device> findBySerial(String serial);
+    boolean existsBySerial(String serial);
 }
