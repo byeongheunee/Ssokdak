@@ -20,7 +20,8 @@ ENV VITE_WS_BASE=${VITE_WS_BASE}
 COPY . .
 
 # ✅ 항상 prod 모드로 빌드 (주입된 ENV가 번들에 박힘)
-RUN npm run build --mode production
+#    중요: npm 인자 경계로 -- 를 넣어야 함
+RUN npm run build -- --mode production
 
 # ---------- Runtime (Nginx) ----------
 FROM nginx:1.25-alpine
