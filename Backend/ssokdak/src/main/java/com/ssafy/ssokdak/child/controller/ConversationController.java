@@ -57,8 +57,25 @@ public class ConversationController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this child");
         }
 
-
         Conversation conversation = conversationService.getDailyReport(childId, date);
+
+        if (conversation == null) {
+            // 기록 없음 → 빈 값 반환 (오디오 클립도 빈 리스트)
+            return ConversationReportResponse.builder()
+                    .reportText("")
+                    .joyScore(null)
+                    .sadnessScore(null)
+                    .angerScore(null)
+                    .fearScore(null)
+                    .surpriseScore(null)
+                    .neutralScore(null)
+                    .durationSeconds(0L)
+                    .audioClips(List.of())
+                    .date(date)
+                    .build();
+        }
+
+
         List<AudioClip> clips = conversationService.getAudioClipsByDate(childId, date);
         return buildReportResponse(conversation, clips);
     }
@@ -87,7 +104,26 @@ public class ConversationController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this child");
         }
 
+
         Conversation conversation = conversationService.getLatestReport(childId);
+
+        if (conversation == null) {
+            // 기록 없음 → 빈 값 반환 (오디오 클립도 빈 리스트)
+            return ConversationReportResponse.builder()
+                    .reportText("")
+                    .joyScore(null)
+                    .sadnessScore(null)
+                    .angerScore(null)
+                    .fearScore(null)
+                    .surpriseScore(null)
+                    .neutralScore(null)
+                    .durationSeconds(0L)
+                    .audioClips(List.of())
+                    .date(LocalDate.now())
+                    .build();
+        }
+
+
         List<AudioClip> clips = conversationService.getAudioClipsByDate(childId, conversation.getDate());
         return buildReportResponse(conversation, clips);
     }
@@ -113,7 +149,6 @@ public class ConversationController {
         if (!owner) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this child");
         }
-
 
 
         return conversationService.getAllReportDates(childId);
