@@ -19,3 +19,11 @@ Thumbs.db
 .ipynb_checkpoints
 .gradle/
 build/
+
+**/.vscode/
+**/.idea/
+**/*.iml
+**/.gradle/
+**/build/
+**/node_modules/
+**/dist/
