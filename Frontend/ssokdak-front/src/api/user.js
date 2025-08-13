@@ -221,7 +221,7 @@ export function getDeviceInfo(serialNumber) {
 // 기기 목소리 타입 변경
 export function changeDeviceVoice(serialNumber, voiceType) {
   const token = localStorage.getItem('accessToken');
-  return api.patch(`/api/device/${serialNumber}/voice-type`, { voiceType }, {
+  return api.post(`/api/device/${serialNumber}/voice-type`, { voiceType }, {
     headers: {
       'Authorization': `Bearer ${token}`
     }
