@@ -1,5 +1,8 @@
 package com.ssafy.ssokdak.device.controller;
 
+import com.ssafy.ssokdak.child.dto.ChildResponse;
+import com.ssafy.ssokdak.child.entity.Child;
+import com.ssafy.ssokdak.child.repository.ChildRepository;
 import com.ssafy.ssokdak.child.service.ChatGPTService;
 import com.ssafy.ssokdak.device.dto.ConversationJsonRequest;
 import com.ssafy.ssokdak.device.dto.ConversationUploadResponse;
@@ -17,10 +20,16 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import com.ssafy.ssokdak.global.jwt.JwtUtil;
+
+import java.util.List;
+import java.util.Objects;
 
 @Tag(name = "기기 관리", description = "기기-서버 동기화/업로드 API")
 @RestController
@@ -29,7 +38,8 @@ import org.springframework.web.multipart.MultipartFile;
 public class DeviceController {
 
     private final DeviceService deviceService;
-
+    private final JwtUtil jwtUtil;
+    private final ChildRepository childRepository;
 
     // ----------------------------------------------------------------------
     // 1) 기기 설명 정보 조회
@@ -307,9 +317,30 @@ public class DeviceController {
     public ResponseEntity<Void> updateVoiceType(
             @Parameter(name = "serial", in = ParameterIn.PATH, required = true, description = "기기 시리얼", example = "ABC123456")
             @PathVariable String serial,
-            @Valid @org.springframework.web.bind.annotation.RequestBody UpdateVoiceTypeRequest req
+            @Valid @org.springframework.web.bind.annotation.RequestBody UpdateVoiceTypeRequest req,
+            @RequestHeader("Authorization") String token
     ) {
+
+
+        // 1) 토큰에서 보호자 이메일 추출/검증
+        String email = jwtUtil.getEmailFromToken(token);
+        if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token");
+        }
+
+        // 2) serial → Child 조회 (없으면 404)
+        Child child = childRepository.findByDeviceSerialNumber(serial)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Device not found"));
+
+        // 3) 소유권 확인 (email 매칭 실패 시 403)
+
+        boolean owner = childRepository.existsByDeviceSerialNumberAndUser_Email(serial, email);
+        if (!owner) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this device");
+        }
+
         deviceService.updateVoiceTypeBySerial(serial, req.getVoiceType());
         return ResponseEntity.noContent().build();
+
     }
 }

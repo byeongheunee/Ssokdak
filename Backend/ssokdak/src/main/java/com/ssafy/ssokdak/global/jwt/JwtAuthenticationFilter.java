@@ -30,7 +30,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String bearer = request.getHeader("Authorization");
 
         String uri = request.getRequestURI();
-        if (uri.startsWith("/api/device/")) { // 디바이스 API는 JWT 검사 스킵
+        boolean isOpenDeviceApi =
+                (request.getMethod().equals("GET")  && uri.equals("/api/device/descriptions")) ||
+                        (request.getMethod().equals("POST") && uri.equals("/api/device/records")) ||
+                        (request.getMethod().equals("POST") && uri.equals("/api/device/conversation"));
+
+        if (isOpenDeviceApi) {
             filterChain.doFilter(request, response);
             return;
         }
