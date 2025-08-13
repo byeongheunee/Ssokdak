@@ -78,6 +78,7 @@ public class ConversationController {
                         .startTime(c.getStartTime())
                         .endTime(c.getEndTime())
                         .build()).toList())
+                .date(conversation.getDate())
                 .build();
     }
 }
