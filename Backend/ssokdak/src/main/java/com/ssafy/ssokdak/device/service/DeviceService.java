@@ -421,4 +421,11 @@ public class DeviceService {
         String s = String.valueOf(keywords).trim();
         return s.isEmpty() ? null : s;
     }
+
+    @Transactional(readOnly = true)
+    public boolean existsSerial(String serial) {
+        if (serial == null || serial.isBlank()) throw new IllegalArgumentException("serial 값을 입력하세요.");
+
+        return deviceRepo.existsBySerial(serial.trim());
+    }
 }
