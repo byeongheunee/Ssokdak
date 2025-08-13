@@ -1,7 +1,6 @@
 <template>
     <div class='settings-page'>
-    <!-- Header Component -->
-    <Header :isLoggedIn="true" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" />
+    <!-- Header moved to App.vue (fixed at top) -->
     
     <!-- Main Content -->
     <div class="settings-content">
@@ -11,7 +10,7 @@
         </div>
         <!-- Message content -->
         <div class="message-text">
-            {{ userName }} 님, 안녕하세요!
+            {{ userName || '사용자' }} 님, 안녕하세요!
         </div>
         
         <!-- Content Section -->
@@ -133,7 +132,7 @@ import { getUserInfo, deleteUser } from '../api/user'
 
 export default {
     name: "Settings",
-    emits: ["navigateToPage", "updateLoginState"], // App.vue로 이벤트 전달
+    emits: ["navigateToPage", "updateLoginState", "logout"], // App.vue로 이벤트 전달
     components: {
         Header,
         ToggleItem,
@@ -147,7 +146,7 @@ export default {
     },
     data() {
         return {
-            userName: "",
+            userName: "사용자",
             userInfo: null,
             openToggle: null, // 현재 열린 토글 (하나만 열리도록)
             
@@ -171,12 +170,30 @@ export default {
             }
         }
     },
-    async mounted() {
-        await this.loadUser();
+    mounted() {
+        // 사용자 정보를 즉시 로딩 (await 없이)
+        this.loadUser();
     },
     methods: {
+        // 헤더에서 로그아웃 이벤트 수신 → App.vue로 전달
+        handleLogout() {
+            this.$emit('logout')
+        },
         async loadUser() {
             try {
+                // 먼저 로컬스토리지에서 캐시된 사용자 정보 확인
+                const cachedUserInfo = localStorage.getItem('userInfo')
+                if (cachedUserInfo) {
+                    try {
+                        const parsed = JSON.parse(cachedUserInfo)
+                        if (parsed.nickname) {
+                            this.userName = parsed.nickname
+                        }
+                    } catch (e) {
+                        // JSON 파싱 실패 시 무시
+                    }
+                }
+
                 const response = await getUserInfo()
                 const data = response?.data || {}
                 const nickname = data.nickname || data.name || ''
@@ -189,6 +206,12 @@ export default {
                         email: data?.promo?.email ?? false,
                     }
                 }
+
+                // 사용자 정보를 로컬스토리지에 캐시
+                localStorage.setItem('userInfo', JSON.stringify({
+                    nickname: nickname,
+                    email: data.email || ''
+                }))
             } catch (error) {
                 console.error('사용자 정보 로드 실패:', error)
             }

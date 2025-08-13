@@ -12,9 +12,9 @@
     <!-- 로그인한 경우 Dashboard 표시 -->
     <template v-else>
       <!-- Header Component -->
-      <Header 
-          :isLoggedIn="isLoggedIn" 
-          :userName="userName" 
+      <Header
+          :isLoggedIn="isLoggedIn"
+          :userName="userName"
           @navigateToPage="handlePageNavigation"
           @logout="handleLogout"
       />
@@ -27,11 +27,11 @@
             <h2>Information</h2>
             <div class="profile-info">
               <div class="profile-image">
-                <img 
-                  :src="childInfo.profileImage" 
-                  :alt="childInfo.name" 
-                  @error="handleImageError"
-                  @load="handleImageLoad"
+                <img
+                    :src="childInfo.profileImage"
+                    :alt="childInfo.name"
+                    @error="handleImageError"
+                    @load="handleImageLoad"
                 />
               </div>
               <div class="profile-details">
@@ -55,17 +55,17 @@
                 <div class="day-header" v-for="day in ['일', '월', '화', '수', '목', '금', '토']" :key="day">
                   {{ day }}
                 </div>
-                <div 
-                  class="calendar-day" 
-                  v-for="day in calendarDays" 
-                  :key="day.date"
-                  :class="{ 
-                    'selected': day.isSelected, 
+                <div
+                    class="calendar-day"
+                    v-for="day in calendarDays"
+                    :key="day.date"
+                    :class="{
+                    'selected': day.isSelected,
                     'has-record': day.hasRecord,
                     'other-month': !day.isCurrentMonth
                   }"
-                  @click="selectDate(day)"
-                  :aria-busy="isInitialLoading ? 'true' : 'false'"
+                    @click="selectDate(day)"
+                    :aria-busy="isInitialLoading ? 'true' : 'false'"
                 >
                   {{ day.day }}
                 </div>
@@ -84,16 +84,16 @@
             <button @click="nextDay">›</button>
           </div>
           <div class="record-list">
-             <div v-if="dailyRecords.length === 0" class="no-records">
-               <p>녹음 목록이 없습니다.</p>
-             </div>
-            <div 
-               v-else
-              class="record-item" 
-               v-for="record in visibleRecords" 
-              :key="record.id"
+            <div v-if="dailyRecords.length === 0" class="no-records">
+              <p>녹음 목록이 없습니다.</p>
+            </div>
+            <div
+                v-else
+                class="record-item"
+                v-for="record in visibleRecords"
+                :key="record.id"
             >
-            <div class="record-content">
+              <div class="record-content">
                 <div class="record-time">{{ record.time }}</div>
                 <button class="record-play-btn" @click="playRecording(record)">
                   <img src="/images/record.png" alt="재생" />
@@ -101,10 +101,10 @@
                 <div class="record-text">
                   <p>{{ getRecordText(record) }}</p>
                 </div>
-                </div>
               </div>
-             <div v-if="visibleRecords.length < dailyRecords.length" style="text-align:center; margin-top:8px;">
-               <button @click="dailyRecordsPage++" style="border:none; background:#e9ecef; border-radius:6px; padding:6px 12px; cursor:pointer;">더 보기</button>
+            </div>
+            <div v-if="visibleRecords.length < dailyRecords.length" style="text-align:center; margin-top:8px;">
+              <button @click="dailyRecordsPage++" style="border:none; background:#e9ecef; border-radius:6px; padding:6px 12px; cursor:pointer;">더 보기</button>
             </div>
           </div>
         </div>
@@ -114,7 +114,7 @@
           <!-- Daily Report Section -->
           <div class="daily-report-section">
             <h2>Daily Report</h2>
-            
+
             <!-- 오늘의 하이라이트 -->
             <div class="report-item">
               <div class="report-header">
@@ -151,11 +151,11 @@
             </div>
           </div>
 
-                   <!-- Emotion Status Section -->
-           <div class="emotion-status-section">
-             <h2>Emotion Status</h2>
+          <!-- Emotion Status Section -->
+          <div class="emotion-status-section">
+            <h2>Emotion Status</h2>
 
-             <div class="emotion-chart-wrapper">
+            <div class="emotion-chart-wrapper">
               <div class="emotion-chart">
                 <canvas ref="emotionChart" width="200" height="200"></canvas>
               </div>
@@ -168,19 +168,19 @@
                   </div>
                 </div>
               </div>
-             </div>
-           </div>
+            </div>
+          </div>
         </div>
       </div>
     </template>
   </div>
 
   <!-- Toast Component -->
-  <Toast 
-    v-if="toast.show" 
-    :message="toast.message" 
-    :type="toast.type" 
-    :duration="toast.duration"
+  <Toast
+      v-if="toast.show"
+      :message="toast.message"
+      :type="toast.type"
+      :duration="toast.duration"
   />
 
 
@@ -192,7 +192,7 @@ import api from '../api/index.js';
 import Header from './Header.vue';
 import Toast from './Toast.vue';
 import { getUserInfo, getChildDetail, getDetectWords, getChildProfileImage, getChildReport, getLatestChildReport, getChildReportDates } from '../api/user.js';
- 
+
 
 export default {
   name: 'Dashboard',
@@ -217,14 +217,14 @@ export default {
         toyType: '',
         category: ''
       },
-      
+
       // 현재 날짜 정보
       currentDate: new Date(),
       selectedDate: null, // 초기에는 선택 안 함 → 초기 API 로딩 후 설정
-      
+
       // 일일 기록
       dailyRecords: [],         //  { id, time, detectedKeyword }
-      
+
       // 일일 리포트   {highlight, pattern, recommendations}
       dailyReport: {
         highlight: '',
@@ -236,36 +236,36 @@ export default {
       currentAudioRecordId: null,
       // UI 표현용 파생 데이터 (배열 추천 목록)
       latestRecommendations: null,
-      
-       // 감정 상태 데이터    {angry, sad, happy, surprised, neutral, anxious}
-       emotionData: {},
-       
-       // 대화 기록이 있는 날짜들
-       conversationDates: [],
-       conversationDatesSet: new Set(),
-       
-       // Toast 상태
-       toast: {
-         show: false,
-         message: '',
-         type: 'success',
-         duration: 2000
-       },
-       
-        // 초기 로딩 상태
-        isInitialLoading: true,
-       // 일일 녹음 리스트 페이징
-       dailyRecordsPage: 1,
-       pageSize: 15,
-       // 리포트 응답 캐시
-       reportCache: new Map(),
+
+      // 감정 상태 데이터    {angry, sad, happy, surprised, neutral, anxious}
+      emotionData: {},
+
+      // 대화 기록이 있는 날짜들
+      conversationDates: [],
+      conversationDatesSet: new Set(),
+
+      // Toast 상태
+      toast: {
+        show: false,
+        message: '',
+        type: 'success',
+        duration: 2000
+      },
+
+      // 초기 로딩 상태
+      isInitialLoading: true,
+      // 일일 녹음 리스트 페이징
+      dailyRecordsPage: 1,
+      pageSize: 15,
+      // 리포트 응답 캐시
+      reportCache: new Map(),
 
     }
   },
   computed: {
     currentMonthYear() {
-      const months = ['January', 'February', 'March', 'April', 'May', 'June', 
-                     'July', 'August', 'September', 'October', 'November', 'December'];
+      const months = ['January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'];
       return `${months[this.currentDate.getMonth()]} ${this.currentDate.getFullYear()}`;
     },
     calendarDays() {
@@ -275,13 +275,13 @@ export default {
       const lastDay = new Date(year, month + 1, 0);
       const startDate = new Date(firstDay);
       startDate.setDate(startDate.getDate() - firstDay.getDay());
-      
+
       const days = [];
       for (let i = 0; i < 42; i++) {
         const date = new Date(startDate);
         date.setDate(startDate.getDate() + i);
         const isCurrentMonth = date.getMonth() === month;
-        
+
         const formattedDate = this.formatDateToYYYYMMDD(date);
         days.push({
           date: formattedDate,
@@ -293,54 +293,54 @@ export default {
       }
       return days;
     },
-    
+
     formattedSelectedDate() {
-       return this.selectedDate ? this.formatDateToYYYYMMDD(this.selectedDate) : '';
+      return this.selectedDate ? this.formatDateToYYYYMMDD(this.selectedDate) : '';
     },
     visibleRecords() {
       const end = this.dailyRecordsPage * this.pageSize;
       return this.dailyRecords.slice(0, end);
     }
   },
-  
+
   watch: {
     // recommendations 문자열이 목록일 때의 표현을 위해 파생 데이터를 유지
   },
   async mounted() {
     // 로그인한 경우에만 사용자 정보를 가져옵니다
-     try {
-       if (!this.isLoggedIn) return;
-       const childId = localStorage.getItem('currentChildId');
+    try {
+      if (!this.isLoggedIn) return;
+      const childId = localStorage.getItem('currentChildId');
 
-       // 1) 최소 데이터 우선 수집
-       const p1 = this.fetchUserInfo();
-       const p2 = childId ? getLatestChildReport(childId) : null;
-       const [userInfoRes, latestRes] = await Promise.all([
-         p1,
-         p2
-       ]);
+      // 1) 최소 데이터 우선 수집
+      const p1 = this.fetchUserInfo();
+      const p2 = childId ? getLatestChildReport(childId) : null;
+      const [userInfoRes, latestRes] = await Promise.all([
+        p1,
+        p2
+      ]);
 
-       // latest 처리
-       if (latestRes?.data?.date) {
-         this.selectedDate = new Date(latestRes.data.date);
-       }
-       if (latestRes?.data) {
-         this.applyReport(latestRes.data);
-       }
-       this.$nextTick(() => this.drawEmotionChart());
+      // latest 처리
+      if (latestRes?.data?.date) {
+        this.selectedDate = new Date(latestRes.data.date);
+      }
+      if (latestRes?.data) {
+        this.applyReport(latestRes.data);
+      }
+      this.$nextTick(() => this.drawEmotionChart());
 
-       // 2) 부가 데이터는 병렬 백그라운드
+      // 2) 부가 데이터는 병렬 백그라운드
       if (childId) {
-         Promise.allSettled([
-           this.fetchChildInfo(childId),
-           this.fetchConversationDates(childId)
-         ]);
-       }
-     } finally {
-       this.isInitialLoading = false;
-     }
-   },
-  
+        Promise.allSettled([
+          this.fetchChildInfo(childId),
+          this.fetchConversationDates(childId)
+        ]);
+      }
+    } finally {
+      this.isInitialLoading = false;
+    }
+  },
+
   beforeUnmount() {
     // blob URL 정리 (메모리 누수 방지)
     if (this.childInfo.profileImage && this.childInfo.profileImage.startsWith('blob:')) {
@@ -447,10 +447,10 @@ export default {
         if (this.childInfo.profileImage && this.childInfo.profileImage.startsWith('blob:')) {
           URL.revokeObjectURL(this.childInfo.profileImage);
         }
-        
+
         const response = await getChildDetail(childId);
         const detectWords = await getDetectWords(childId);
-        
+
         // 프로필 이미지를 API로 가져와서 blob URL로 변환
         let profileImageUrl = '/images/baby_angel.png'; // 기본 이미지
         try {
@@ -460,7 +460,7 @@ export default {
           console.error(`자녀 ${childId}의 프로필 이미지 로드 실패:`, imageError);
           // 실패 시 기본 이미지 사용
         }
-        
+
         this.childInfo = {
           name: response.data.childName,
           profileImage: profileImageUrl,
@@ -477,17 +477,17 @@ export default {
     // 일일 리포트 가져오기
     async fetchDailyReport(childId, date) {
       try {
-         // date가 null이면 최신 리포트를 가져옴 (Dashboard 진입 시)
-         if (!date) {
-           const response = await getLatestChildReport(childId);
-           const latestReport = response.data;
-           if (latestReport?.date) {
-             this.selectedDate = new Date(latestReport.date);
-           }
-           this.applyReport(latestReport);
-           return;
-         }
-        
+        // date가 null이면 최신 리포트를 가져옴 (Dashboard 진입 시)
+        if (!date) {
+          const response = await getLatestChildReport(childId);
+          const latestReport = response.data;
+          if (latestReport?.date) {
+            this.selectedDate = new Date(latestReport.date);
+          }
+          this.applyReport(latestReport);
+          return;
+        }
+
         // 특정 날짜의 리포트 가져오기
         const response = await getChildReport(childId, date);
         const todayReport = response.data;
@@ -610,7 +610,7 @@ export default {
     goToLogin() {
       this.$emit('navigate-to-page', 'login');
     },
-    
+
     formatDateToYYYYMMDD(value) {
       // 허용: Date | string | null/undefined
       if (!value) return '';
@@ -621,7 +621,7 @@ export default {
       const day = String(date.getDate()).padStart(2, '0');
       return `${year}-${month}-${day}`;
     },
-    
+
     formatTimeFromDate(dateString) {
       try {
         const date = new Date(dateString);
@@ -633,7 +633,7 @@ export default {
         return "00:00";
       }
     },
-    
+
     computeClipDuration(startTime, endTime) {
       try {
         if (startTime == null || endTime == null) return '00:00';
@@ -651,15 +651,15 @@ export default {
         return '00:00';
       }
     },
-    
+
     getRecordText(record) {
-       if (record.detectedKeyword && record.detectedKeyword.trim() !== "") {
-      return `감지어 "${record.detectedKeyword}" 이/가 감지된 음성 녹음입니다.`;
-       } else {
-         return `"${record.emotion}" 감정이 감지된 녹음입니다.`;
-       }
-     },
-    
+      if (record.detectedKeyword && record.detectedKeyword.trim() !== "") {
+        return `감지어 "${record.detectedKeyword}" 이/가 감지된 음성 녹음입니다.`;
+      } else {
+        return `"${record.emotion}" 감정이 감지된 녹음입니다.`;
+      }
+    },
+
     buildAudioUrl(pathOrUrl) {
       if (!pathOrUrl) return null;
       // axios 인스턴스의 baseURL 우선 사용 (환경변수 및 배포/개발 모두 대응)
@@ -712,35 +712,35 @@ export default {
           console.error('오디오 로드 에러 - URL:', url);
           // URL 직접 재생 실패 시, blob으로 재시도
           this.fetchAudioAsBlob(url)
-            .then((blobUrl) => {
-              if (!blobUrl) throw new Error('빈 blob');
-              const blobAudio = new Audio(blobUrl);
-              blobAudio.crossOrigin = 'anonymous';
-              blobAudio.addEventListener('ended', () => {
-                this.currentAudio = null;
-                this.currentAudioRecordId = null;
-                if (this.currentObjectUrl) {
-                  URL.revokeObjectURL(this.currentObjectUrl);
-                  this.currentObjectUrl = null;
-                }
-              });
-              blobAudio.addEventListener('error', () => {
+              .then((blobUrl) => {
+                if (!blobUrl) throw new Error('빈 blob');
+                const blobAudio = new Audio(blobUrl);
+                blobAudio.crossOrigin = 'anonymous';
+                blobAudio.addEventListener('ended', () => {
+                  this.currentAudio = null;
+                  this.currentAudioRecordId = null;
+                  if (this.currentObjectUrl) {
+                    URL.revokeObjectURL(this.currentObjectUrl);
+                    this.currentObjectUrl = null;
+                  }
+                });
+                blobAudio.addEventListener('error', () => {
+                  this.showToast('오디오를 불러오는 중 문제가 발생했습니다.', 'error');
+                  this.currentAudio = null;
+                  this.currentAudioRecordId = null;
+                });
+                blobAudio.play().then(() => {
+                  this.currentAudio = blobAudio;
+                  this.currentAudioRecordId = record.id;
+                }).catch(() => {
+                  this.showToast('오디오 재생에 실패했습니다.', 'error');
+                });
+              })
+              .catch(() => {
                 this.showToast('오디오를 불러오는 중 문제가 발생했습니다.', 'error');
                 this.currentAudio = null;
                 this.currentAudioRecordId = null;
               });
-              blobAudio.play().then(() => {
-                this.currentAudio = blobAudio;
-                this.currentAudioRecordId = record.id;
-              }).catch(() => {
-                this.showToast('오디오 재생에 실패했습니다.', 'error');
-              });
-            })
-            .catch(() => {
-              this.showToast('오디오를 불러오는 중 문제가 발생했습니다.', 'error');
-              this.currentAudio = null;
-              this.currentAudioRecordId = null;
-            });
         });
         audio.play().then(() => {
           this.currentAudio = audio;
@@ -791,40 +791,40 @@ export default {
         return null;
       }
     },
-    
 
-    
+
+
     async previousMonth() {
       const newDate = new Date(this.currentDate);
       newDate.setMonth(newDate.getMonth() - 1);
       this.currentDate = newDate;
-      
+
       // 월이 변경되면 대화 기록 날짜들 다시 가져오기
       const childId = localStorage.getItem('currentChildId');
       if (childId) {
         await this.fetchConversationDates(childId);
       }
     },
-    
+
     async nextMonth() {
       const newDate = new Date(this.currentDate);
       newDate.setMonth(newDate.getMonth() + 1);
       this.currentDate = newDate;
-      
+
       // 월이 변경되면 대화 기록 날짜들 다시 가져오기
       const childId = localStorage.getItem('currentChildId');
       if (childId) {
         await this.fetchConversationDates(childId);
       }
     },
-    
+
     async previousDay() {
       if (!this.selectedDate) return;
       const newDate = new Date(this.selectedDate);
       newDate.setDate(newDate.getDate() - 1);
       this.selectedDate = newDate;
       console.log('이전 날짜로 이동:', this.formatDateToYYYYMMDD(this.selectedDate));
-      
+
       // 선택된 날짜의 데이터 가져오기
       const childId = localStorage.getItem('currentChildId');
       if (childId) {
@@ -832,14 +832,14 @@ export default {
         this.drawEmotionChart(); // 감정 차트 다시 그리기
       }
     },
-    
+
     async nextDay() {
       if (!this.selectedDate) return;
       const newDate = new Date(this.selectedDate);
       newDate.setDate(newDate.getDate() + 1);
       this.selectedDate = newDate;
       console.log('다음 날짜로 이동:', this.formatDateToYYYYMMDD(this.selectedDate));
-      
+
       // 선택된 날짜의 데이터 가져오기
       const childId = localStorage.getItem('currentChildId');
       if (childId) {
@@ -847,121 +847,121 @@ export default {
         this.drawEmotionChart(); // 감정 차트 다시 그리기
       }
     },
-    
-     async selectDate(day) {
-       if (!day.isCurrentMonth) return;
-       // 먼저 UI에 선택만 반영
-        this.selectedDate = new Date(day.date);
-       const childId = localStorage.getItem('currentChildId');
-       if (!childId) return;
-       // 데이터 가져오기 (UI는 선택 유지)
-       await this.fetchDailyReport(childId, day.date);
-       this.drawEmotionChart();
+
+    async selectDate(day) {
+      if (!day.isCurrentMonth) return;
+      // 먼저 UI에 선택만 반영
+      this.selectedDate = new Date(day.date);
+      const childId = localStorage.getItem('currentChildId');
+      if (!childId) return;
+      // 데이터 가져오기 (UI는 선택 유지)
+      await this.fetchDailyReport(childId, day.date);
+      this.drawEmotionChart();
     },
-    
+
     setTodayDate() {
       this.selectedDate = new Date();
       console.log('오늘 날짜 설정:', this.formatDateToYYYYMMDD(this.selectedDate));
-      
+
       // 강제로 Vue의 반응성 시스템을 트리거
       this.$nextTick(() => {
         console.log('캘린더 days 확인:', this.calendarDays.find(d => d.isSelected));
       });
     },
-    
-         drawEmotionChart() {
-       const canvas = this.$refs.emotionChart;
-       if (!canvas) return;
-       
-       const ctx = canvas.getContext('2d');
-       const centerX = canvas.width / 2;
-       const centerY = canvas.height / 2;
-       const radius = 80;
-       
-       // 감정 데이터를 각도로 변환
-       const total = Object.values(this.emotionData).reduce((a, b) => a + (Number(b) || 0), 0);
-       if (!total) {
-         ctx.clearRect(0, 0, canvas.width, canvas.height);
-         return;
-       }
-       let currentAngle = -Math.PI / 2;
-       
-       // 6가지 감정에 대한 색상 정의
-       const colors = {
-         angry: '#FF6B6B',      // 분노 - 빨간색
-         sad: '#4ECDC4',        // 슬픔 - 청록색
-         happy: '#FFE66D',      // 기쁨 - 노란색
-         surprised: '#FF8E53',  // 놀람 - 주황색
-         neutral: '#95A5A6',    // 중립 - 회색
-         anxious: '#9B59B6'     // 불안 - 보라색
-       };
-       
-       const emotions = Object.entries(this.emotionData);
-       
-       emotions.forEach(([emotion, value]) => {
-         const sliceAngle = (value / total) * 2 * Math.PI;
-         
-         // 파이 슬라이스 그리기
-         ctx.beginPath();
-         ctx.moveTo(centerX, centerY);
-         ctx.arc(centerX, centerY, radius, currentAngle, currentAngle + sliceAngle);
-         ctx.closePath();
-         ctx.fillStyle = colors[emotion];
-         ctx.fill();
-         
-         currentAngle += sliceAngle;
-       });
-       
-       // 중앙 원 그리기 (도넛 차트 효과)
-       ctx.beginPath();
-       ctx.arc(centerX, centerY, 40, 0, 2 * Math.PI);
-       ctx.fillStyle = '#FFFFFF';
-       ctx.fill();
-     },
-     
-     getEmotionColor(emotion) {
-       const colors = {
-         angry: '#FF6B6B',      // 분노 - 빨간색
-         sad: '#4ECDC4',        // 슬픔 - 청록색
-         happy: '#FFE66D',      // 기쁨 - 노란색
-         surprised: '#FF8E53',  // 놀람 - 주황색
-         neutral: '#95A5A6',    // 중립 - 회색
-         anxious: '#9B59B6'     // 불안 - 보라색
-       };
-       return colors[emotion] || '#000000';
-     },
-     
-     getEmotionName(emotion) {
-       const names = {
-         angry: '분노',
-         sad: '슬픔',
-         happy: '기쁨',
-         surprised: '놀람',
-         neutral: '중립',
-         anxious: '불안'
-       };
-       return names[emotion] || emotion;
-     },
-     
-     getTotalEmotion() {
-       return Object.values(this.emotionData).reduce((a, b) => a + b, 0);
-     },
-     
-     // 토스트 관련 메서드
-     showToast(message, type = 'success', duration = 3000) {
-       this.toast = {
-         show: true,
-         message,
-         type,
-         duration
-       }
-       
-       // Toast가 사라진 후 상태 초기화
-       setTimeout(() => {
-         this.toast.show = false
-       }, duration + 100) // 애니메이션 시간 고려
-     },
-     
+
+    drawEmotionChart() {
+      const canvas = this.$refs.emotionChart;
+      if (!canvas) return;
+
+      const ctx = canvas.getContext('2d');
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      const radius = 80;
+
+      // 감정 데이터를 각도로 변환
+      const total = Object.values(this.emotionData).reduce((a, b) => a + (Number(b) || 0), 0);
+      if (!total) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
+      let currentAngle = -Math.PI / 2;
+
+      // 6가지 감정에 대한 색상 정의
+      const colors = {
+        angry: '#FF6B6B',      // 분노 - 빨간색
+        sad: '#4ECDC4',        // 슬픔 - 청록색
+        happy: '#FFE66D',      // 기쁨 - 노란색
+        surprised: '#FF8E53',  // 놀람 - 주황색
+        neutral: '#95A5A6',    // 중립 - 회색
+        anxious: '#9B59B6'     // 불안 - 보라색
+      };
+
+      const emotions = Object.entries(this.emotionData);
+
+      emotions.forEach(([emotion, value]) => {
+        const sliceAngle = (value / total) * 2 * Math.PI;
+
+        // 파이 슬라이스 그리기
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, currentAngle, currentAngle + sliceAngle);
+        ctx.closePath();
+        ctx.fillStyle = colors[emotion];
+        ctx.fill();
+
+        currentAngle += sliceAngle;
+      });
+
+      // 중앙 원 그리기 (도넛 차트 효과)
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 40, 0, 2 * Math.PI);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+    },
+
+    getEmotionColor(emotion) {
+      const colors = {
+        angry: '#FF6B6B',      // 분노 - 빨간색
+        sad: '#4ECDC4',        // 슬픔 - 청록색
+        happy: '#FFE66D',      // 기쁨 - 노란색
+        surprised: '#FF8E53',  // 놀람 - 주황색
+        neutral: '#95A5A6',    // 중립 - 회색
+        anxious: '#9B59B6'     // 불안 - 보라색
+      };
+      return colors[emotion] || '#000000';
+    },
+
+    getEmotionName(emotion) {
+      const names = {
+        angry: '분노',
+        sad: '슬픔',
+        happy: '기쁨',
+        surprised: '놀람',
+        neutral: '중립',
+        anxious: '불안'
+      };
+      return names[emotion] || emotion;
+    },
+
+    getTotalEmotion() {
+      return Object.values(this.emotionData).reduce((a, b) => a + b, 0);
+    },
+
+    // 토스트 관련 메서드
+    showToast(message, type = 'success', duration = 3000) {
+      this.toast = {
+        show: true,
+        message,
+        type,
+        duration
+      }
+
+      // Toast가 사라진 후 상태 초기화
+      setTimeout(() => {
+        this.toast.show = false
+      }, duration + 100) // 애니메이션 시간 고려
+    },
+
 
   }
 }
@@ -1283,21 +1283,21 @@ export default {
   flex: 1;
   overflow-y: auto;
 }
- 
- .no-records {
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   height: 100%;
-   min-height: 200px;
- }
- 
- .no-records p {
-   color: #999;
-   font-size: 14px;
-   text-align: center;
-   margin: 0;
- }
+
+.no-records {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 200px;
+}
+
+.no-records p {
+  color: #999;
+  font-size: 14px;
+  text-align: center;
+  margin: 0;
+}
 
 .record-item {
   display: flex;
@@ -1404,7 +1404,7 @@ export default {
 
 .report-item {
   display: flex;
-  flex-direction: column; 
+  flex-direction: column;
   gap: 4px;
   margin-bottom: 16px;
 }
@@ -1518,18 +1518,18 @@ export default {
     gap: 15px;
     max-width: 100vw;
   }
-  
+
   .info-section {
     flex-direction: row;
     height: auto;
     gap: 8px;
   }
-  
+
   .info-card,
   .calendar-section {
     flex: 1;
   }
-  
+
   .report-emotion-container {
     gap: 8px;
   }

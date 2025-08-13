@@ -54,7 +54,7 @@
           <div class="logout-text">
             <span class="logout-label" @click="handleLogout" style="cursor: pointer;">로그아웃</span>
             <div class="user-info" @click="navigateToSettings">
-              <span class="user-name">{{ userName }}님</span>
+              <span class="user-name">{{ userName || '사용자' }}님</span>
               <div class="user-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" fill="#07294E"/>
@@ -102,26 +102,22 @@ export default {
     },
     async handleLogout() {
       try {
-        // 로그아웃 API 호출
+        // 로그아웃 API 호출 (토큰이 만료되었을 수도 있으므로 실패해도 괜찮음)
         await logout();
-        
-        // 로컬 스토리지에서 토큰 제거
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        
-        // 부모 컴포넌트에 로그아웃 이벤트 발생
-        this.$emit('logout');
-        
-        console.log('로그아웃이 성공적으로 처리되었습니다.');
       } catch (error) {
-        console.error('로그아웃 처리 중 오류가 발생했습니다:', error);
-        
-        // API 호출이 실패해도 로컬 토큰은 제거
+        // 로그아웃 API 실패는 무시 (토큰 만료 등의 이유로 실패할 수 있음)
+        console.warn('로그아웃 API 호출 실패 (무시됨):', error.message);
+      } finally {
+        // API 성공/실패와 관계없이 항상 로컬 정리 및 로그아웃 처리
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
         
         // 부모 컴포넌트에 로그아웃 이벤트 발생
         this.$emit('logout');
+        
+        if (import.meta.env.DEV) {
+          console.log('로그아웃이 성공적으로 처리되었습니다.');
+        }
       }
     }
   },

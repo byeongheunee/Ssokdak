@@ -6,7 +6,7 @@
             <!-- 아이 선택 -->
             <div class="left-section">
                 <label class="section-label">아이 선택</label>
-                <p class="section-description">수정을 원하는 기기의 아이 이름을 선택해주세요</p>
+                <p class="section-description">아이를 선택해주세요</p>
                 <!-- 아이 리스트 -->
                 <div class="child-name-list">
                     <div
@@ -119,8 +119,10 @@ export default {
             ],
             // 샘플 미리듣기(테스트 모드 : /public/audio 경로 권장)
             voiceSamples: {
-                A: import.meta.env.VITE_API_BASE_URL + "/audio/A.wav",
-                D: import.meta.env.VITE_API_BASE_URL + "/audio/D.wav",
+                // A: import.meta.env.VITE_API_BASE_URL + "/audio/A.wav",
+                // D: import.meta.env.VITE_API_BASE_URL + "/audio/D.wav",
+                A: "http://i13a103.p.ssafy.io:8080/audio/A.wav",
+                D: "http://i13a103.p.ssafy.io:8080/audio/D.wav",
             },
             deviceInfo: {
                 serialNumber: "",
