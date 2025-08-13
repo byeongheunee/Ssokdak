@@ -40,7 +40,7 @@ public class ConversationService {
     public Conversation getDailyReport(Long childId, LocalDate date) {
         return conversationRepository
                 .findByChildIdAndDate(childId, date)
-                .orElseThrow(() -> new IllegalArgumentException("해당 날짜의 리포트를 찾을 수 없습니다."));
+                .orElse(null);
     }
 
     /** 자녀의 가장 최근 리포트 (홈, 요약용) */
@@ -48,7 +48,7 @@ public class ConversationService {
     public Conversation getLatestReport(Long childId) {
         return conversationRepository
                 .findTopByChildIdOrderByDateDesc(childId)
-                .orElseThrow(() -> new IllegalArgumentException("리포트가 없습니다."));
+                .orElse(null);
     }
 
     /** 자녀의 모든 리포트 날짜 목록 */
