@@ -756,17 +756,19 @@ export default {
 
     fixedAudioUrl(pathOrUrl) {
       if (!pathOrUrl) return '';
-      const BASE = 'http://i13a103.p.ssafy.io:8080';
-      let path = String(pathOrUrl);
-      if (/^https?:\/\//i.test(path)) {
-        try {
-          path = new URL(path).pathname;
-        } catch (e) {
-          // keep as-is
-        }
+      let path = '';
+
+      try {
+        // 절대/상대 모두 안전하게 파싱 (두 번째 인자로 현재 오리진 제공)
+        const u = new URL(pathOrUrl, window.location.origin);
+        path = u.pathname + u.search + u.hash; // /audio/devices/... 형태
+      } catch (_) {
+        path = String(pathOrUrl);
+        if (!path.startsWith('/')) path = '/' + path;
       }
-      if (!path.startsWith('/')) path = '/' + path;
-      return BASE + path;
+
+      // 항상 현재 사이트 오리진(https://www.ssokdak.site)으로 강제
+      return `${window.location.origin}${path}`;
     },
 
     async fetchAudioAsBlob(url) {
