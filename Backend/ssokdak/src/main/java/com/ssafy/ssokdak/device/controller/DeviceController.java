@@ -4,10 +4,7 @@ import com.ssafy.ssokdak.child.dto.ChildResponse;
 import com.ssafy.ssokdak.child.entity.Child;
 import com.ssafy.ssokdak.child.repository.ChildRepository;
 import com.ssafy.ssokdak.child.service.ChatGPTService;
-import com.ssafy.ssokdak.device.dto.ConversationJsonRequest;
-import com.ssafy.ssokdak.device.dto.ConversationUploadResponse;
-import com.ssafy.ssokdak.device.dto.RecordUploadResponse;
-import com.ssafy.ssokdak.device.dto.UpdateVoiceTypeRequest;
+import com.ssafy.ssokdak.device.dto.*;
 import com.ssafy.ssokdak.device.service.DeviceService;
 import com.ssafy.ssokdak.device.service.DeviceService.DescriptionPayload;
 import io.swagger.v3.oas.annotations.Operation;
@@ -342,5 +339,37 @@ public class DeviceController {
         deviceService.updateVoiceTypeBySerial(serial, req.getVoiceType());
         return ResponseEntity.noContent().build();
 
+    }
+
+    @Operation(
+            summary = "시리얼 존재 여부 검증",
+            description = "device 테이블에 해당 시리얼이 존재하면 성공 메시지를 반환합니다.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "존재함",
+                            content = @Content(
+                                    schema = @Schema(implementation = VerifySerialResponse.class),
+                                    examples = @ExampleObject(value = """
+                { "ok": true, "message": "시리얼이 확인되었습니다.", "serial": "ABC123456" }
+                """)
+                            )
+                    ),
+                    @ApiResponse(responseCode = "404", description = "존재하지 않음",
+                            content = @Content(
+                                    schema = @Schema(implementation = VerifySerialResponse.class),
+                                    examples = @ExampleObject(value = """
+                { "ok": false, "message": "등록되지 않은 시리얼입니다." }
+                """)
+                            )
+                    )
+            }
+    )
+    @GetMapping(value = "/verify", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<VerifySerialResponse> verifySerial(
+            @Parameter(name = "serial", in = ParameterIn.QUERY, required = true, description = "기기 시리얼", example = "ABC123456")
+            @RequestParam String serial) {
+        boolean exists = deviceService.existsSerial(serial);
+
+        if (exists) return ResponseEntity.ok(new VerifySerialResponse(true, "시리얼이 확인되었습니다.", serial));
+        else return ResponseEntity.status(404).body(new VerifySerialResponse(false, "등록되지 않은 시리얼입니다.", null));
     }
 }
