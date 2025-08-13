@@ -17,3 +17,34 @@ Backend/bin/
 .DS_Store
 Thumbs.db
 .ipynb_checkpoints
+.gradle/
+build/
+
+**/.vscode/
+**/.idea/
+**/*.iml
+**/.gradle/
+**/build/
+**/node_modules/
+**/dist/
+
+
+# IDE
+**/.idea/
+**/.vscode/
+**/*.iml
+
+# Java/Gradle
+**/.gradle/
+**/build/
+!**/src/**/build/
+
+# Node
+**/node_modules/
+**/dist/
+
+# Secrets
+**/application-secret.properties
+**/application-secret.yml
+.env
+.env.*
