@@ -11,13 +11,7 @@
 
     <!-- 로그인한 경우 Dashboard 표시 -->
     <template v-else>
-      <!-- Header Component -->
-      <Header 
-          :isLoggedIn="isLoggedIn" 
-          :userName="userName" 
-          @navigateToPage="handlePageNavigation"
-          @logout="handleLogout"
-      />
+      <!-- Header moved to App.vue (fixed at top) -->
 
       <!-- Main Container -->
       <div class="main-container">
@@ -221,7 +215,7 @@ export default {
   emits: ['logout', 'navigate-to-page'],
   data() {
     return {
-      userName: '',
+      userName: '사용자',
       // 아기 정보
       childInfo: {
         name: '',
@@ -305,7 +299,9 @@ export default {
   async mounted() {
     // 로그인한 경우에만 사용자 정보를 가져옵니다
     if (this.isLoggedIn) {
-      await this.fetchUserInfo();
+      // 사용자 정보는 즉시 로딩 (await 없이)
+      this.fetchUserInfo();
+      
       const childId = localStorage.getItem('currentChildId')
       if (childId) {
         await this.fetchChildInfo(childId);
@@ -319,8 +315,28 @@ export default {
     // 사용자 정보 가져오기
     async fetchUserInfo() {
       try {
+        // 먼저 로컬스토리지에서 캐시된 사용자 정보 확인
+        const cachedUserInfo = localStorage.getItem('userInfo')
+        if (cachedUserInfo) {
+          try {
+            const parsed = JSON.parse(cachedUserInfo)
+            if (parsed.nickname) {
+              this.userName = parsed.nickname
+            }
+          } catch (e) {
+            // JSON 파싱 실패 시 무시
+          }
+        }
+
         const response = await getUserInfo();
-        this.userName = response.data.nickname || '사용자';
+        const nickname = response.data.nickname || '사용자';
+        this.userName = nickname;
+
+        // 사용자 정보를 로컬스토리지에 캐시
+        localStorage.setItem('userInfo', JSON.stringify({
+          nickname: nickname,
+          email: response.data.email || ''
+        }))
       } catch (error) {
         console.error('사용자 정보 가져오기 실패:', error);
         this.userName = '사용자';

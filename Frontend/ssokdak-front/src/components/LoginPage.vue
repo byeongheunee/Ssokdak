@@ -123,11 +123,9 @@ export default {
             
             this.showToast('로그인에 성공했습니다!', 'success')
             
-            // Toast 표시 후 잠시 대기 후 페이지 이동
-            setTimeout(() => {
-              this.$emit('login-success')
-              this.$emit('navigate-to-main', 0)
-            }, 500) // 0.5초 후 이동
+            // 즉시 페이지 이동
+            this.$emit('login-success')
+            this.$emit('navigate-to-main', 0)
           }
         } catch (error) {
           console.error('로그인 실패:', error)
