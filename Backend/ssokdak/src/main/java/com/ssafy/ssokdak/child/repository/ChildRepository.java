@@ -10,4 +10,5 @@ import java.util.Optional;
 public interface ChildRepository extends JpaRepository<Child, Long> {
     List<Child> findByUser(User user);
     Optional<Child> findByDeviceSerialNumber(String deviceSerialNumber);
+    boolean existsByDeviceSerialNumberAndUser_Email(String deviceSerialNumber, String email);
 }

@@ -1,17 +1,24 @@
 package com.ssafy.ssokdak.child.controller;
 
+import com.ssafy.ssokdak.child.dto.ChildResponse;
 import com.ssafy.ssokdak.child.dto.ConversationReportResponse;
 import com.ssafy.ssokdak.child.entity.AudioClip;
 import com.ssafy.ssokdak.child.entity.Conversation;
+import com.ssafy.ssokdak.child.service.ChildService;
 import com.ssafy.ssokdak.child.service.ConversationService;
+import com.ssafy.ssokdak.global.jwt.JwtUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 import static com.ssafy.ssokdak.child.dto.ConversationReportResponse.*;
 
@@ -22,7 +29,8 @@ import static com.ssafy.ssokdak.child.dto.ConversationReportResponse.*;
 public class ConversationController {
 
     private final ConversationService conversationService;
-
+    private final JwtUtil jwtUtil;
+    private final ChildService childService;
     /**
      * 하루치 대화 리포트 조회
      * GET /api/children/{childId}/date/{yyyyMMdd}
@@ -31,12 +39,30 @@ public class ConversationController {
     @GetMapping("/{childId}/date/{date}")
     public ConversationReportResponse getDailyReport(
             @PathVariable Long childId,
-            @PathVariable @DateTimeFormat(pattern = "yyyyMMdd") LocalDate date
+            @PathVariable @DateTimeFormat(pattern = "yyyyMMdd") LocalDate date,
+            @RequestHeader("Authorization") String token
     ) {
+
+        // 1) JWT 토큰에서 보호자 이메일 추출
+        String email = jwtUtil.getEmailFromToken(token);
+        if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token");
+        }
+
+        // 2) 소유 자녀 검증: 로그인 사용자의 children 중 childId가 포함되는지 확인
+        List<ChildResponse> children = childService.getChildren(email);
+        boolean owner = children != null && children.stream()
+                .anyMatch(ch -> Objects.equals(ch.childId(), childId));
+        if (!owner) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this child");
+        }
+
+
         Conversation conversation = conversationService.getDailyReport(childId, date);
         List<AudioClip> clips = conversationService.getAudioClipsByDate(childId, date);
         return buildReportResponse(conversation, clips);
     }
+
 
     /**
      * 최신 리포트 조회
@@ -44,7 +70,23 @@ public class ConversationController {
      */
     @Operation(summary = "최신 리포트 조회", description = "자녀의 가장 최근 하루 리포트를 조회합니다.")
     @GetMapping("/{childId}/date-latest")
-    public ConversationReportResponse getLatestReport(@PathVariable Long childId) {
+    public ConversationReportResponse getLatestReport(@PathVariable Long childId,
+                                                      @RequestHeader("Authorization") String token) {
+
+        // 1) JWT 토큰에서 보호자 이메일 추출
+        String email = jwtUtil.getEmailFromToken(token);
+        if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token");
+        }
+
+        // 2) 소유 자녀 검증: 로그인 사용자의 children 중 childId가 포함되는지 확인
+        List<ChildResponse> children = childService.getChildren(email);
+        boolean owner = children != null && children.stream()
+                .anyMatch(ch -> Objects.equals(ch.childId(), childId));
+        if (!owner) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this child");
+        }
+
         Conversation conversation = conversationService.getLatestReport(childId);
         List<AudioClip> clips = conversationService.getAudioClipsByDate(childId, conversation.getDate());
         return buildReportResponse(conversation, clips);
@@ -56,7 +98,24 @@ public class ConversationController {
      */
     @Operation(summary = "리포트 존재 날짜 목록", description = "캘린더에서 표시할 리포트 존재 날짜들을 반환합니다.")
     @GetMapping("/{childId}/conversations")
-    public List<LocalDate> getReportDates(@PathVariable Long childId) {
+    public List<LocalDate> getReportDates(@PathVariable Long childId, @RequestHeader("Authorization") String token) {
+
+        // 1) JWT 토큰에서 보호자 이메일 추출
+        String email = jwtUtil.getEmailFromToken(token);
+        if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token");
+        }
+
+        // 2) 소유 자녀 검증: 로그인 사용자의 children 중 childId가 포함되는지 확인
+        List<ChildResponse> children = childService.getChildren(email);
+        boolean owner = children != null && children.stream()
+                .anyMatch(ch -> Objects.equals(ch.childId(), childId));
+        if (!owner) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this child");
+        }
+
+
+
         return conversationService.getAllReportDates(childId);
     }
 
