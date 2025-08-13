@@ -1,9 +1,9 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL, // 배포된 백엔드 서버 (강제 설정)
+  baseURL: import.meta.env.VITE_API_BASE_URL || "https://www.ssokdak.site", // 배포된 백엔드 서버
   // NOTE: Content-Type은 요청별로 결정되도록 두며, 전역에서 강제하지 않는다
-  timeout: 10000, // 10초 타임아웃 추가
+  timeout: 30000, // 30초 타임아웃 추가
   withCredentials: false, // CORS 요청 시 credentials 비활성화
 });
 
@@ -11,7 +11,11 @@ const api = axios.create({
 api.interceptors.request.use(
   (config) => {
     console.log('API 요청:', config.method?.toUpperCase(), config.url);
-    console.log('요청 데이터:', config.data);
+    
+    // 로그인 요청 시 데이터 로그 완전 생략
+    if (!config.url?.includes('/login')) {
+      console.log('요청 데이터:', config.data);
+    }
 
     const token = localStorage.getItem('accessToken');
     if (token) {
@@ -49,6 +53,12 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => {
     console.log('API 응답 성공:', response.status, response.config.url);
+    
+    // 로그인 응답 시 토큰 마스킹
+    if (response.config.url?.includes('/login') && response.data) {
+      console.log('응답 데이터: [로그인 성공 - 토큰 정보 숨김]');
+    }
+    
     return response;
   },
   async (error) => {

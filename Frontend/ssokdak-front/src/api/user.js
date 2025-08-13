@@ -63,7 +63,12 @@ export function updateUserInfo(userData) {
 
 // 사용자 탈퇴
 export function deleteUser() {
-  return api.delete('/api/users/me');
+  const token = localStorage.getItem('accessToken')
+  return api.delete('/api/users/me', {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
 }
 
 // 비밀번호 변경
@@ -181,8 +186,7 @@ export function getDetectWords(childId) {
 }
 
 // 감지어 삭제
-export function deleteDetectWord(childId, detectWordId) {
-  assertValidId(childId, 'childId')
+export function deleteDetectWord(detectWordId) {
   assertValidId(detectWordId, 'detectWordId')
   const token = localStorage.getItem('accessToken')
   return api.delete(`/api/children/detect-words/${detectWordId}`, {
@@ -206,7 +210,6 @@ export function getChildProfileImage(childId) {
 
 // 기기 정보 조회
 export function getDeviceInfo(serialNumber) {
-  assertValidId(serialNumber, 'serialNumber')
   const token = localStorage.getItem('accessToken')
   return api.get(`/api/device/descriptions?serial=${serialNumber}`, {
     headers: {
@@ -217,11 +220,35 @@ export function getDeviceInfo(serialNumber) {
 
 // 기기 목소리 타입 변경
 export function changeDeviceVoice(serialNumber, voiceType) {
-  assertValidId(serialNumber, 'serialNumber');
   const token = localStorage.getItem('accessToken');
   return api.patch(`/api/device/${serialNumber}/voice-type`, { voiceType }, {
     headers: {
       'Authorization': `Bearer ${token}`
     }
   })
+}
+
+// 자녀 리포트 API
+// 특정 날의 리포트 조회
+export function getChildReport(childId, date) {
+  assertValidId(childId, 'childId');
+  assertValidId(date, 'date');
+  return api.get(`/api/children/${childId}/date/${date}`)
+}
+
+// 가장 최근 리포트 조회
+export function getLatestChildReport(childId) {
+  assertValidId(childId, 'childId');
+  return api.get(`/api/children/${childId}/date-latest`);
+}
+
+// 리포트 존재 날짜 목록
+export function getChildReportDates(childId) {
+  assertValidId(childId, 'childId');
+  return api.get(`/api/children/${childId}/conversations`);
+}
+
+// 시리얼 넘버 조회
+export function verifySerial(serialNumber) {
+  return api.get(`/api/device/verify?serial=${serialNumber}`);
 }

@@ -3,6 +3,14 @@
     <!-- Header Component -->
     <Header :isLoggedIn="isLoggedIn" :userName="userName" @navigate="handleNavigation" @navigateToPage="handlePageNavigation" @login="handleLogin" @signup="handleSignup" @logout="handleLogout" />
     
+    <!-- Toast Component -->
+    <Toast 
+      v-if="toast.show" 
+      :message="toast.message" 
+      :type="toast.type" 
+      :duration="toast.duration"
+    />
+    
     <!-- Main Content -->
     <div class="main-container">
       <!-- Page Title -->
@@ -173,7 +181,18 @@
             <div class="age-gender-container">
               <div class="input-group half">
                 <label>생년월일</label>
-                <input v-model="childInfo.birth" type="date" />
+                <div class="custom-date-input" @click="openCalendar">
+                  <input 
+                    v-model="formattedBirthDate" 
+                    type="text" 
+                    :placeholder="formattedBirthDate ? '' : '선택'" 
+                    readonly
+                    class="date-display-input"
+                  />
+                  <svg class="calendar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M8 2V6M16 2V6M3 10H21M5 4H19C20.1046 4 21 4.89543 21 6V20C21 21.1046 20.1046 22 19 22H5C3.89543 22 3 21.1046 3 20V6C3 4.89543 3.89543 4 5 4Z" stroke="#666" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
               </div>
               <div class="input-group half">
                 <label>성별</label>
@@ -209,7 +228,9 @@
                 <label class="field-title">시리얼 넘버</label>
                 <div class="serial-input-container">
                   <input v-model="deviceInfo.deviceSerialNumber" type="text" placeholder="시리얼 넘버를 입력하세요" />
-                  <button class="lookup-btn">조회</button>
+                  <button class="lookup-btn" @click="verifySerialNumber" :disabled="isVerifying">
+                    {{ isVerifying ? '조회 중...' : '조회' }}
+                  </button>
                 </div>
               </div>
             </div>
@@ -270,12 +291,174 @@
         <input ref="fileInput" type="file" @change="handleFileSelect" accept="image/*" style="display: none" />
       </div>
     </div>
+
+    <!-- Custom Calendar Modal -->
+    <Teleport to="body">
+      <div v-if="showCalendar" class="calendar-overlay" @click.self="closeCalendar">
+        <div class="calendar-modal-container">
+          <!-- 달력 헤더 -->
+          <div class="calendar-header">
+            <div class="year-navigation">
+              <!-- 년도 네비게이션 -->
+              <button @click="prevYear" class="nav-btn year-nav">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M11 19l-7-7 7-7m8 14l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <span class="year-display">{{ viewYear }}년</span>
+              <button @click="nextYear" class="nav-btn year-nav">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M13 5l7 7-7 7M5 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+            <div class="month-navigation">
+              <!-- 월 네비게이션 -->
+              <button @click="prevMonth" class="nav-btn month-nav">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M15 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <span class="month-display">{{ monthNames[viewMonth] }}</span>
+              <button @click="nextMonth" class="nav-btn month-nav">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- 달력 바디 -->
+          <div class="calendar-body">
+            <!-- 요일 헤더 -->
+            <div class="weekday-header">
+              <div v-for="day in weekdayNames" :key="day" class="weekday-cell" :class="{
+                'sunday': day === '일',
+                'saturday': day === '토'
+              }">
+                {{ day }}
+              </div>
+            </div>
+
+            <!-- 날짜 그리드 -->
+            <div class="calendar-grid">
+              <div
+                v-for="(day, index) in calendarDays"
+                :key="index"
+                @click="selectDate(day)"
+                class="date-cell"
+                :class="{
+                  'other-month': !day.isCurrentMonth,
+                  'current-month': day.isCurrentMonth && !day.isSelected && !day.isToday,
+                  'today': day.isToday && !day.isSelected,
+                  'selected': day.isSelected,
+                  'disabled': day.isDisabled
+                }"
+              >
+                {{ day.date.getDate() }}
+                <div v-if="day.isToday && !day.isSelected" class="today-indicator"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 달력 푸터 -->
+          <div class="calendar-footer">
+            <button @click="clearDate" class="footer-btn clear-btn">
+              초기화
+            </button>
+            <div class="footer-actions">
+              <button @click="closeCalendar" class="footer-btn cancel-btn">
+                취소
+              </button>
+              <button @click="confirmDate" class="footer-btn confirm-btn">
+                확인
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Confirm Modal -->
+    <Teleport to="body">
+      <div v-if="showConfirmModal" class="confirm-overlay" @click.self="cancelConfirm">
+        <div class="confirm-modal-container">
+          <!-- 모달 헤더 -->
+          <div class="confirm-header">
+            <h3 class="confirm-title">{{ confirmModal.title }}</h3>
+          </div>
+          
+          <!-- 모달 내용 -->
+          <div class="confirm-body">
+            <p class="confirm-message">{{ confirmModal.message }}</p>
+          </div>
+          
+          <!-- 모달 푸터 -->
+          <div class="confirm-footer">
+            <button @click="cancelConfirm" class="confirm-btn cancel">
+              {{ confirmModal.cancelText }}
+            </button>
+            <button @click="executeConfirm" class="confirm-btn confirm">
+              {{ confirmModal.confirmText }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Serial Verification Modal -->
+    <Teleport to="body">
+      <div v-if="showSerialModal" class="serial-overlay" @click.self="closeSerialModal">
+        <div class="serial-modal-container">
+          <!-- 모달 헤더 -->
+          <div class="serial-header">
+            <h3 class="serial-title">시리얼 넘버 조회 결과</h3>
+            <button @click="closeSerialModal" class="serial-close-btn">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 6L18 18M6 18L18 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+          
+          <!-- 모달 내용 -->
+          <div class="serial-body">
+            <div class="serial-icon" :class="{ success: serialModal.isSuccess, error: !serialModal.isSuccess }">
+              <svg v-if="serialModal.isSuccess" width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M9 12L11 14L15 10M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <svg v-else width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 9V13M12 17H12.01M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            
+            <h4 class="serial-result-title" :class="{ success: serialModal.isSuccess, error: !serialModal.isSuccess }">
+              {{ serialModal.isSuccess ? '조회 성공' : '조회 실패' }}
+            </h4>
+            
+            <p class="serial-message">{{ serialModal.message }}</p>
+            
+            <div v-if="serialModal.serial" class="serial-info">
+              <span class="serial-label">시리얼 넘버:</span>
+              <span class="serial-value" :class="{ success: serialModal.isSuccess, error: !serialModal.isSuccess }">{{ serialModal.serial }}</span>
+            </div>
+          </div>
+          
+          <!-- 모달 푸터 -->
+          <div class="serial-footer">
+            <button @click="closeSerialModal" class="serial-btn confirm">
+              확인
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script>
 import Header from './Header.vue'
-import { getUserInfo, getChildren, createChild, updateChild, deleteChild as deleteChildApi, addDetectWord, getDetectWords, getChildDetail, getChildDescriptions, getChildProfileImage, deleteDetectWord  } from '../api/user'
+import Toast from './Toast.vue'
+import { getUserInfo, getChildren, createChild, updateChild, deleteChild as deleteChildApi, addDetectWord, getDetectWords, getChildDetail, getChildDescriptions, getChildProfileImage, deleteDetectWord, verifySerial  } from '../api/user'
 
 export default {
   props: {
@@ -286,7 +469,8 @@ export default {
   },
   name: 'ChildInfo',
   components: {
-    Header
+    Header,
+    Toast
   },
   data() {
     return {
@@ -328,7 +512,46 @@ export default {
       
       // 페이지네이션 관련 데이터
       currentPage: 1,
-      itemsPerPage: 3
+      itemsPerPage: 3,
+      
+      // Toast 상태
+      toast: {
+        show: false,
+        message: '',
+        type: 'success',
+        duration: 2000
+      },
+      
+      // 달력 관련 데이터
+      showCalendar: false,
+      viewYear: new Date().getFullYear(),
+      viewMonth: new Date().getMonth(),
+      selectedCalendarDate: null,
+      tempSelectedDate: null,
+      
+      // 달력 상수
+      monthNames: ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'],
+      weekdayNames: ['일', '월', '화', '수', '목', '금', '토'],
+      
+      // 확인 모달 관련 데이터
+      showConfirmModal: false,
+      confirmModal: {
+        title: '',
+        message: '',
+        confirmText: '확인',
+        cancelText: '취소',
+        onConfirm: null,
+        onCancel: null
+      },
+      
+      // 시리얼 조회 모달 관련 데이터
+      showSerialModal: false,
+      serialModal: {
+        isSuccess: false,
+        message: '',
+        serial: ''
+      },
+      isVerifying: false
     }
   },
   computed: {
@@ -358,6 +581,50 @@ export default {
     // 현재 페이지에 "추가 등록" 카드를 표시할지 여부
     showAddCard() {
       return this.currentPage === this.totalPages && this.paginatedChildren.length < this.itemsPerPage
+    },
+    
+    // 달력 관련 computed
+    formattedBirthDate() {
+      if (!this.childInfo.birth) return '';
+      const date = new Date(this.childInfo.birth);
+      if (isNaN(date.getTime())) return '';
+      const year = String(date.getFullYear()).slice(-2); // 24 (마지막 2자리만)
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}.${month}.${day}`;
+    },
+    
+    calendarDays() {
+      const year = this.viewYear;
+      const month = this.viewMonth;
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+      const startDate = new Date(firstDay);
+      startDate.setDate(startDate.getDate() - firstDay.getDay());
+      
+      const days = [];
+      const today = new Date();
+      // 오늘 자정으로 설정하여 정확한 비교
+      today.setHours(23, 59, 59, 999);
+      
+      for (let i = 0; i < 42; i++) {
+        const date = new Date(startDate);
+        date.setDate(startDate.getDate() + i);
+        const isCurrentMonth = date.getMonth() === month;
+        const isToday = date.toDateString() === new Date().toDateString();
+        const isSelected = this.tempSelectedDate && date.toDateString() === this.tempSelectedDate.toDateString();
+        // 미래 날짜는 비활성화
+        const isDisabled = date > today;
+        
+        days.push({
+          date: date,
+          isCurrentMonth: isCurrentMonth,
+          isToday: isToday,
+          isSelected: isSelected,
+          isDisabled: isDisabled
+        });
+      }
+      return days;
     }
   },
   async mounted() {
@@ -507,7 +774,7 @@ export default {
       this.editingChildId = child.childId
       if (this.editingChildId === undefined || this.editingChildId === null) {
         console.warn('[ChildInfo] editChild called with invalid childId:', child.childId)
-        alert('잘못된 아기 정보입니다. 다시 시도해주세요.')
+        this.showToast('잘못된 아기 정보입니다. 다시 시도해주세요.', 'error')
         return
       }
 
@@ -555,34 +822,42 @@ export default {
         this.showModal = true
       } catch (error) {
         console.error('아기 상세 정보 로드 실패:', error)
-        alert('아기 정보를 불러오는데 실패했습니다.')
+        this.showToast('아기 정보를 불러오는데 실패했습니다.', 'error')
         this.showCardMenu = null
       }
     },
     async deleteChild(childId) {
       if (!childId && childId !== 0) {
-        alert('잘못된 아기 정보입니다. 다시 시도해주세요.')
+        this.showToast('잘못된 아기 정보입니다. 다시 시도해주세요.', 'error')
         return
       }
 
-      if (!confirm('정말로 이 아기 정보를 삭제하시겠습니까?')) return
+      // 삭제할 아기의 이름 찾기
+      const childToDelete = this.childrenList.find(child => child.childId === childId)
+      const childName = childToDelete ? childToDelete.childName : '아기'
 
-      try {
-        await deleteChildApi(childId)
-        this.childrenList = this.childrenList.filter(child => child.childId !== childId)
-        this.showCardMenu = null
+      this.showConfirm(
+        '아기 정보 삭제',
+        `'${childName}'의 모든 정보가 영구적으로 삭제됩니다.\n정말로 삭제하시겠습니까?`,
+        async () => {
+          try {
+            await deleteChildApi(childId)
+            this.childrenList = this.childrenList.filter(child => child.childId !== childId)
+            this.showCardMenu = null
 
-        if (this.childrenList.length === 0) {
-          this.hasChildInfo = false
-        } else {
-          const maxPage = Math.ceil(this.childrenList.length / this.itemsPerPage)
-          if (this.currentPage > maxPage) this.currentPage = maxPage
+            if (this.childrenList.length === 0) {
+              this.hasChildInfo = false
+            } else {
+              const maxPage = Math.ceil(this.childrenList.length / this.itemsPerPage)
+              if (this.currentPage > maxPage) this.currentPage = maxPage
+            }
+            this.showToast('아기 정보가 삭제되었습니다!', 'success')
+          } catch (error) {
+            console.error('아기 정보 삭제 실패:', error)
+            this.showToast('아기 정보 삭제에 실패했습니다.', 'error')
+          }
         }
-        alert('아기 정보가 삭제되었습니다!')
-      } catch (error) {
-        console.error('아기 정보 삭제 실패:', error)
-        alert('아기 정보 삭제에 실패했습니다.')
-      }
+      )
     },
     // 페이지네이션 메서드들
     goToPreviousPage() {
@@ -677,12 +952,12 @@ export default {
     },
     async addKeyword() {
       if (!this.newKeyword.trim()) {
-        alert('감지어를 입력해주세요.');
+        this.showToast('감지어를 입력해주세요.', 'error');
         return;
       }
       
       if (this.selectedKeywords.some(kw => kw.word === this.newKeyword.trim())) {
-        alert('이미 등록된 감지어입니다.');
+        this.showToast('이미 등록된 감지어입니다.', 'error');
         return;
       }
       
@@ -741,7 +1016,7 @@ export default {
           errorMessage = '이미 등록된 감지어입니다.';
         }
         
-        alert(errorMessage);
+        this.showToast(errorMessage, 'error');
       }
     },
     async removeKeyword(index) {
@@ -760,38 +1035,47 @@ export default {
       const detectWordObject = this.detectWordObjects.find(obj => obj.word === keywordWord)
       
       if (detectWordObject && detectWordObject.detectWordId) {
-        try {
-          if (confirm('정말로 이 감지어를 삭제하시겠습니까?')) {
-            // API 호출하여 감지어 삭제
-            await deleteDetectWord(this.editingChildId, detectWordObject.detectWordId)
-            
-            // 성공 시 로컬 배열에서 제거
-            this.selectedKeywords.splice(index, 1)
-            this.detectWordObjects = this.detectWordObjects.filter(obj => obj.detectWordId !== detectWordObject.detectWordId)
-            alert('감지어가 삭제되었습니다.')
+        // API 호출이 필요한 경우
+        this.showConfirm(
+          '감지어 삭제',
+          `'${keywordWord}' 감지어를 정말로 삭제하시겠습니까?`,
+          async () => {
+            try {
+              // API 호출하여 감지어 삭제
+              await deleteDetectWord(this.editingChildId, detectWordObject.detectWordId)
+              
+              // 성공 시 로컬 배열에서 제거
+              this.selectedKeywords.splice(index, 1)
+              this.detectWordObjects = this.detectWordObjects.filter(obj => obj.detectWordId !== detectWordObject.detectWordId)
+              this.showToast('감지어가 삭제되었습니다.', 'success')
+            } catch (error) {
+              console.error('감지어 삭제 실패:', error)
+              this.showToast('감지어 삭제에 실패했습니다.', 'error')
+            }
           }
-        } catch (error) {
-          console.error('감지어 삭제 실패:', error)
-          alert('감지어 삭제에 실패했습니다.')
-        }
+        )
       } else {
         // detectWordId가 없는 경우 (새로 추가된 키워드 등) 로컬에서만 제거
-        if (confirm('정말로 이 감지어를 삭제하시겠습니까?')) {
-          this.selectedKeywords.splice(index, 1)
-          this.detectWordObjects = this.detectWordObjects.filter(obj => obj.word !== keywordWord)
-          alert('감지어가 삭제되었습니다.')
-        }
+        this.showConfirm(
+          '감지어 삭제',
+          `'${keywordWord}' 감지어를 정말로 삭제하시겠습니까?`,
+          () => {
+            this.selectedKeywords.splice(index, 1)
+            this.detectWordObjects = this.detectWordObjects.filter(obj => obj.word !== keywordWord)
+            this.showToast('감지어가 삭제되었습니다.', 'success')
+          }
+        )
       }
     },
     async saveChildInfo() {
       // 필수 필드 검증
       if (!this.childInfo.childName.trim()) {
-        alert('아이 이름을 입력해주세요.')
+        this.showToast('아이 이름을 입력해주세요.', 'error')
         return
       }
       
       if (!this.deviceInfo.wakeWord.trim()) {
-        alert('시동어를 입력해주세요.')
+        this.showToast('시동어를 입력해주세요.', 'error')
         return
       }
       
@@ -822,7 +1106,7 @@ export default {
           
           await updateChild(this.editingChildId, updateData)
           await this.loadChildren()
-          alert('아기 정보가 수정되었습니다!')
+          this.showToast('아기 정보가 수정되었습니다!', 'success')
           
         } else {
           // 등록 모드: 서버가 @ModelAttribute를 사용하므로 항상 multipart/form-data 로 전송
@@ -852,11 +1136,11 @@ export default {
             if (this.profileImageFile) {
               const allowed = ['image/jpeg', 'image/png', 'image/webp']
               if (!allowed.includes(this.profileImageFile.type)) {
-                alert('이미지는 JPG, PNG, WEBP 형식만 업로드 가능합니다.')
+                this.showToast('이미지는 JPG, PNG, WEBP 형식만 업로드 가능합니다.', 'error')
                 return
               }
               if (this.profileImageFile.size > 5 * 1024 * 1024) {
-                alert('이미지 크기는 5MB 이하만 업로드 가능합니다.')
+                this.showToast('이미지 크기는 5MB 이하만 업로드 가능합니다.', 'error')
                 return
               }
               fd.append('file', this.profileImageFile)
@@ -883,7 +1167,7 @@ export default {
           
           await this.loadChildren()
           this.hasChildInfo = true
-          alert('아기 정보가 저장되었습니다!')
+          this.showToast('아기 정보가 저장되었습니다!', 'success')
         }
         
         this.closeModal()
@@ -905,10 +1189,187 @@ export default {
           errorMessage = '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
         }
         
-        alert(errorMessage)
+        this.showToast(errorMessage, 'error')
       } finally {
         this.isSaving = false
       }
+    },
+    showToast(message, type = 'success', duration = 3000) {
+      this.toast = {
+        show: true,
+        message,
+        type,
+        duration
+      }
+      
+      // Toast가 사라진 후 상태 초기화
+      setTimeout(() => {
+        this.toast.show = false
+      }, duration + 100) // 애니메이션 시간 고려
+    },
+    
+    // 달력 관련 메서드
+    openCalendar() {
+      this.showCalendar = true;
+      
+      // 기존 생년월일이 있으면 그 날짜로 초기화
+      if (this.childInfo.birth) {
+        const existingDate = new Date(this.childInfo.birth);
+        if (!isNaN(existingDate.getTime())) {
+          this.tempSelectedDate = new Date(existingDate);
+          this.viewYear = existingDate.getFullYear();
+          this.viewMonth = existingDate.getMonth();
+        }
+      } else {
+        this.tempSelectedDate = null;
+        const today = new Date();
+        this.viewYear = today.getFullYear();
+        this.viewMonth = today.getMonth();
+      }
+    },
+    
+    closeCalendar() {
+      this.showCalendar = false;
+      this.tempSelectedDate = null;
+    },
+    
+    prevYear() {
+      this.viewYear--;
+    },
+    
+    nextYear() {
+      this.viewYear++;
+    },
+    
+    prevMonth() {
+      if (this.viewMonth === 0) {
+        this.viewMonth = 11;
+        this.viewYear--;
+      } else {
+        this.viewMonth--;
+      }
+    },
+    
+    nextMonth() {
+      if (this.viewMonth === 11) {
+        this.viewMonth = 0;
+        this.viewYear++;
+      } else {
+        this.viewMonth++;
+      }
+    },
+    
+    selectDate(day) {
+      if (!day.isDisabled) {
+        this.tempSelectedDate = new Date(day.date);
+      }
+    },
+    
+    confirmDate() {
+      if (this.tempSelectedDate) {
+        // YYYY-MM-DD 형식으로 변환하여 저장
+        const year = this.tempSelectedDate.getFullYear();
+        const month = String(this.tempSelectedDate.getMonth() + 1).padStart(2, '0');
+        const date = String(this.tempSelectedDate.getDate()).padStart(2, '0');
+        this.childInfo.birth = `${year}-${month}-${date}`;
+      }
+      this.closeCalendar();
+    },
+    
+    clearDate() {
+      this.tempSelectedDate = null;
+      this.childInfo.birth = '';
+      this.closeCalendar();
+    },
+    
+    // 확인 모달 관련 메서드
+    showConfirm(title, message, onConfirm, confirmText = '삭제', cancelText = '취소') {
+      this.confirmModal = {
+        title,
+        message,
+        confirmText,
+        cancelText,
+        onConfirm,
+        onCancel: null
+      };
+      this.showConfirmModal = true;
+    },
+    
+    executeConfirm() {
+      if (this.confirmModal.onConfirm) {
+        this.confirmModal.onConfirm();
+      }
+      this.closeConfirm();
+    },
+    
+    cancelConfirm() {
+      if (this.confirmModal.onCancel) {
+        this.confirmModal.onCancel();
+      }
+      this.closeConfirm();
+    },
+    
+    closeConfirm() {
+      this.showConfirmModal = false;
+      this.confirmModal = {
+        title: '',
+        message: '',
+        confirmText: '취소',
+        onConfirm: null,
+        onCancel: null
+      };
+    },
+    
+    // 시리얼 넘버 조회 메서드
+    async verifySerialNumber() {
+      const serialNumber = this.deviceInfo.deviceSerialNumber?.trim();
+      
+      if (!serialNumber) {
+        this.showToast('시리얼 넘버를 입력해주세요.', 'error');
+        return;
+      }
+      
+      this.isVerifying = true;
+      
+      try {
+        const response = await verifySerial(serialNumber);
+        const data = response.data;
+        
+        this.serialModal = {
+          isSuccess: data.ok,
+          message: data.message,
+          serial: data.serial || serialNumber
+        };
+        
+        this.showSerialModal = true;
+        
+      } catch (error) {
+        console.error('시리얼 넘버 조회 실패:', error);
+        
+        // 404나 400 에러의 경우 등록되지 않은 시리얼로 처리
+        if (error.response?.status === 404 || error.response?.status === 400) {
+          this.serialModal = {
+            isSuccess: false,
+            message: '등록되지 않은 시리얼입니다.',
+            serial: null
+          };
+          this.showSerialModal = true;
+        } else {
+          this.showToast('시리얼 넘버 조회 중 오류가 발생했습니다.', 'error');
+        }
+      } finally {
+        this.isVerifying = false;
+      }
+    },
+    
+    // 시리얼 조회 모달 닫기
+    closeSerialModal() {
+      this.showSerialModal = false;
+      this.serialModal = {
+        isSuccess: false,
+        message: '',
+        serial: ''
+      };
     }
   }
 }
@@ -1216,6 +1677,788 @@ export default {
   .register-button {
     font-size: 16px;
     padding: 8px 32px;
+  }
+}
+
+/* Custom Date Input Styles */
+.custom-date-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  cursor: pointer;
+}
+
+.date-display-input {
+  width: 100%;
+  padding: 10px 50px 10px 12px !important;
+  border: 2px solid #E5E5E5 !important;
+  border-radius: 8px !important;
+  font-size: 13.5px !important;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  height: 40px !important;
+  box-sizing: border-box !important;
+  cursor: pointer !important;
+  background-color: white !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  line-height: 1.2 !important;
+}
+
+.date-display-input:focus {
+  outline: none !important;
+  border-color: #07294E !important;
+}
+
+.calendar-icon {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #666;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+/* Calendar Modal Styles */
+.calendar-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  backdrop-filter: blur(4px);
+}
+
+.calendar-modal-container {
+  background: #FFFFFF;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  width: 380px;
+  max-width: 90vw;
+  max-height: 90vh;
+  overflow: hidden;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Calendar Header */
+.calendar-header {
+  background: #FEECE9;
+  padding: 20px;
+  border-bottom: 1px solid #E5E5E5;
+}
+
+.year-navigation {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.month-navigation {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nav-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+  color: #07294E;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+}
+
+.nav-btn:hover {
+  background-color: rgba(7, 41, 78, 0.1);
+  transform: scale(1.1);
+}
+
+.year-display {
+  font-size: 18px;
+  font-weight: 700;
+  color: #07294E;
+}
+
+.month-display {
+  font-size: 16px;
+  font-weight: 600;
+  color: #07294E;
+}
+
+/* Calendar Body */
+.calendar-body {
+  padding: 20px;
+}
+
+.weekday-header {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.weekday-cell {
+  text-align: center;
+  padding: 8px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #666;
+}
+
+.weekday-cell.sunday {
+  color: #E74C3C;
+}
+
+.weekday-cell.saturday {
+  color: #07294E;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.date-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  margin: 0 auto;
+}
+
+.date-cell.other-month {
+  color: #ccc;
+  cursor: default;
+}
+
+.date-cell.other-month:hover {
+  background-color: transparent;
+  transform: none;
+}
+
+.date-cell.current-month {
+  color: #333;
+}
+
+.date-cell.current-month:hover {
+  background-color: rgba(7, 41, 78, 0.1);
+  transform: scale(1.1);
+}
+
+.date-cell.today {
+  background-color: #FFE8E1;
+  color: #07294E;
+  font-weight: 600;
+}
+
+.date-cell.today:hover {
+  background-color: rgba(7, 41, 78, 0.2);
+}
+
+.date-cell.selected {
+  background-color: #07294E;
+  color: white;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(7, 41, 78, 0.3);
+}
+
+.date-cell.selected:hover {
+  background-color: #0a3558;
+  transform: scale(1.05);
+}
+
+.date-cell.disabled {
+  color: #ccc;
+  cursor: not-allowed;
+  opacity: 0.4;
+  background-color: #f9f9f9;
+}
+
+.date-cell.disabled:hover {
+  background-color: #f9f9f9;
+  transform: none;
+  opacity: 0.4;
+}
+
+.today-indicator {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  background-color: #07294E;
+  border-radius: 50%;
+}
+
+/* Calendar Footer */
+.calendar-footer {
+  background: #F8F9FA;
+  padding: 16px 20px;
+  border-top: 1px solid #E5E5E5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.footer-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.footer-btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.clear-btn {
+  background: none;
+  color: #666;
+}
+
+.clear-btn:hover {
+  color: #333;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.cancel-btn {
+  background: #E5E5E5;
+  color: #666;
+}
+
+.cancel-btn:hover {
+  background: #D0D0D0;
+  color: #333;
+}
+
+.confirm-btn {
+  background: #07294E;
+  color: white;
+  box-shadow: 0 2px 8px rgba(7, 41, 78, 0.2);
+}
+
+.confirm-btn:hover {
+  background: #0a3558;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(7, 41, 78, 0.3);
+}
+
+/* Calendar Responsive */
+@media (max-width: 768px) {
+  .calendar-modal-container {
+    width: 350px;
+  }
+  
+  .calendar-header {
+    padding: 16px;
+  }
+  
+  .calendar-body {
+    padding: 16px;
+  }
+  
+  .date-cell {
+    width: 36px;
+    height: 36px;
+    font-size: 13px;
+  }
+  
+  .year-display {
+    font-size: 16px;
+  }
+  
+  .month-display {
+    font-size: 15px;
+  }
+  
+  .nav-btn {
+    width: 32px;
+    height: 32px;
+  }
+  
+  .date-display-input {
+    font-size: 12.5px !important;
+    padding: 9px 45px 9px 10px !important;
+  }
+  
+  .calendar-icon {
+    right: 16px;
+    width: 17px;
+    height: 17px;
+  }
+}
+
+@media (max-width: 480px) {
+  .calendar-modal-container {
+    width: 320px;
+  }
+  
+  .calendar-header {
+    padding: 14px;
+  }
+  
+  .calendar-body {
+    padding: 14px;
+  }
+  
+  .date-cell {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
+  }
+  
+  .weekday-cell {
+    font-size: 12px;
+    padding: 6px 2px;
+  }
+  
+  .year-display {
+    font-size: 15px;
+  }
+  
+  .month-display {
+    font-size: 14px;
+  }
+  
+  .nav-btn {
+    width: 28px;
+    height: 28px;
+  }
+  
+  .calendar-footer {
+    padding: 12px 16px;
+  }
+  
+  .footer-btn {
+    font-size: 13px;
+    padding: 6px 12px;
+  }
+  
+  .date-display-input {
+    font-size: 12px !important;
+    padding: 8px 42px 8px 9px !important;
+  }
+  
+  .calendar-icon {
+    right: 14px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Confirm Modal Styles */
+.confirm-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10000;
+  backdrop-filter: blur(4px);
+}
+
+.confirm-modal-container {
+  background: #FFFFFF;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  width: 400px;
+  max-width: 90vw;
+  overflow: hidden;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  animation: confirmModalSlide 0.3s ease-out;
+}
+
+@keyframes confirmModalSlide {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.confirm-header {
+  padding: 24px 24px 0px 24px;
+  text-align: center;
+}
+
+.confirm-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #07294E;
+  margin: 0;
+  margin-bottom: 8px;
+}
+
+.confirm-body {
+  padding: 16px 24px 24px 24px;
+  text-align: center;
+}
+
+.confirm-message {
+  font-size: 16px;
+  color: #333;
+  line-height: 1.5;
+  margin: 0;
+  word-break: keep-all;
+  white-space: pre-line;
+}
+
+.confirm-footer {
+  background: #F8F9FA;
+  padding: 16px 24px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  border-top: 1px solid #E5E5E5;
+}
+
+.confirm-btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  min-width: 70px;
+}
+
+.confirm-btn.cancel {
+  background: #E5E5E5;
+  color: #666;
+}
+
+.confirm-btn.cancel:hover {
+  background: #D0D0D0;
+  color: #333;
+  transform: translateY(-1px);
+}
+
+.confirm-btn.confirm {
+  background: #E74C3C;
+  color: white;
+  box-shadow: 0 2px 8px rgba(231, 76, 60, 0.2);
+}
+
+.confirm-btn.confirm:hover {
+  background: #C0392B;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(231, 76, 60, 0.3);
+}
+
+/* Confirm Modal Responsive */
+@media (max-width: 480px) {
+  .confirm-modal-container {
+    width: 320px;
+  }
+  
+  .confirm-header {
+    padding: 20px 20px 0px 20px;
+  }
+  
+  .confirm-title {
+    font-size: 18px;
+  }
+  
+  .confirm-body {
+    padding: 14px 20px 20px 20px;
+  }
+  
+  .confirm-message {
+    font-size: 15px;
+  }
+  
+  .confirm-footer {
+    padding: 14px 20px;
+    gap: 10px;
+  }
+  
+  .confirm-btn {
+    font-size: 13px;
+    padding: 8px 16px;
+    min-width: 60px;
+  }
+}
+
+/* Serial Verification Modal Styles */
+.serial-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10001;
+  backdrop-filter: blur(4px);
+}
+
+.serial-modal-container {
+  background: #FFFFFF;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  width: 380px;
+  max-width: 90vw;
+  overflow: hidden;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  animation: serialModalSlide 0.3s ease-out;
+}
+
+@keyframes serialModalSlide {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.serial-header {
+  padding: 20px 20px 0px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.serial-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #07294E;
+  margin: 0;
+}
+
+.serial-close-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 50%;
+  color: #666;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.serial-close-btn:hover {
+  background-color: #f5f5f5;
+  color: #333;
+}
+
+.serial-body {
+  padding: 20px;
+  text-align: center;
+}
+
+.serial-icon {
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: center;
+}
+
+.serial-result-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 12px 0;
+}
+
+.serial-result-title.success {
+  color: #22C55E;
+}
+
+.serial-result-title.error {
+  color: #EF4444;
+}
+
+.serial-message {
+  font-size: 14px;
+  color: #666;
+  line-height: 1.5;
+  margin: 0 0 16px 0;
+  word-break: keep-all;
+}
+
+.serial-info {
+  background: #F8F9FA;
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.serial-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #666;
+}
+
+.serial-value {
+  font-size: 14px;
+  font-weight: 600;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.serial-value.success {
+  color: #22C55E;
+  background: #F0FDF4;
+}
+
+.serial-value.error {
+  color: #EF4444;
+  background: #FEF2F2;
+}
+
+.serial-footer {
+  background: #F8F9FA;
+  padding: 14px 20px;
+  display: flex;
+  justify-content: center;
+  border-top: 1px solid #E5E5E5;
+}
+
+.serial-btn {
+  padding: 10px 28px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.serial-btn.confirm {
+  background: #07294E;
+  color: white;
+  box-shadow: 0 2px 8px rgba(7, 41, 78, 0.2);
+}
+
+.serial-btn.confirm:hover {
+  background: #0a3558;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(7, 41, 78, 0.3);
+}
+
+/* Serial Modal Responsive */
+@media (max-width: 768px) {
+  .serial-modal-container {
+    width: 340px;
+  }
+  
+  .serial-header {
+    padding: 18px 18px 0px 18px;
+  }
+  
+  .serial-title {
+    font-size: 16px;
+  }
+  
+  .serial-body {
+    padding: 18px;
+  }
+  
+  .serial-result-title {
+    font-size: 15px;
+  }
+  
+  .serial-message {
+    font-size: 13px;
+  }
+  
+  .serial-footer {
+    padding: 12px 18px;
+  }
+  
+  .serial-btn {
+    font-size: 13px;
+    padding: 9px 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .serial-modal-container {
+    width: 300px;
+  }
+  
+  .serial-header {
+    padding: 16px 16px 0px 16px;
+  }
+  
+  .serial-title {
+    font-size: 15px;
+  }
+  
+  .serial-body {
+    padding: 16px;
+  }
+  
+  .serial-result-title {
+    font-size: 14px;
+  }
+  
+  .serial-message {
+    font-size: 12px;
+  }
+  
+  .serial-info {
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+    padding: 10px 12px;
+  }
+  
+  .serial-footer {
+    padding: 10px 16px;
+  }
+  
+  .serial-btn {
+    font-size: 12px;
+    padding: 8px 20px;
   }
 }
 
@@ -1811,9 +3054,16 @@ export default {
   box-sizing: border-box;
 }
 
-.lookup-btn:hover {
+.lookup-btn:hover:not(:disabled) {
   background: #D4EDFF;
   border-color: #07294E;
+}
+
+.lookup-btn:disabled {
+  background: #f5f5f5;
+  color: #999;
+  cursor: not-allowed;
+  border-color: #ddd;
 }
 
 .keywords-section {

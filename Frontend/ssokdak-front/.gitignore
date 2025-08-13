@@ -481,3 +481,12 @@ test-output/
 /.idea/misc.xml
 /.idea/vcs.xml
 /.idea/
+
+**/.idea/
+**/.vscode/
+**/*.iml
+**/.gradle/
+**/build/
+!**/src/**/build/
+**/node_modules/
+**/dist/

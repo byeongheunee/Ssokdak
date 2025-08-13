@@ -3,6 +3,14 @@
     <!-- Header Component -->
     <Header :isLoggedIn="false" @navigate="handleNavigation" @login="handleLogin" @signup="handleSignup" />
     
+    <!-- Toast Component -->
+    <Toast 
+      v-if="toast.show" 
+      :message="toast.message" 
+      :type="toast.type" 
+      :duration="toast.duration"
+    />
+    
     <!-- Signup Step2 Content -->
     <div class="signup-step2-content">
       <!-- Logo Section -->
@@ -24,8 +32,12 @@
               :class="{ 'error': nameError }"
               required
               @input="validateName"
+              @blur="validateName"
             />
             <div v-if="nameError" class="error-message">*한글만 입력 가능합니다</div>
+            <div v-if="nameCheckStatus === 'available'" class="success-message">✓ 사용 가능한 닉네임입니다</div>
+            <div v-if="nameCheckStatus === 'unavailable'" class="error-message">*이미 사용 중인 닉네임입니다</div>
+            <div v-if="nameCheckStatus === 'checking'" class="info-message">중복 확인 중...</div>
           </div>
           
           <!-- 이메일 Input + 인증 -->
@@ -47,13 +59,16 @@
                 type="button"
                 id="verify_button"
                 class="verify-btn"
-                :disabled="emailError || !signupData.email || isEmailSending || isEmailVerified"
+                :disabled="emailError || !signupData.email || isEmailSending || isEmailVerified || emailCheckStatus !== 'available'"
                 @click="sendVerificationCode"
               >
                 {{ isEmailVerified ? '인증완료' : (isEmailSending ? '전송 중...' : '인증번호 전송') }}
               </button>
             </div>
             <div v-if="emailError" class="error-message">*올바른 이메일 형식이 아닙니다</div>
+            <div v-if="emailCheckStatus === 'available'" class="success-message">✓ 사용 가능한 이메일입니다</div>
+            <div v-if="emailCheckStatus === 'unavailable'" class="error-message">*이미 사용 중인 이메일입니다</div>
+            <div v-if="emailCheckStatus === 'checking'" class="info-message">중복 확인 중...</div>
 
             <!-- 인증 코드 입력/확인 -->
             <div v-if="isEmailSent && !isEmailVerified" class="code-row">
@@ -82,8 +97,13 @@
               v-model="signupData.password"
               placeholder=""
               class="signup-input"
+              :class="{ 'error': passwordError }"
               required
+              @input="validatePassword"
+              @blur="validatePassword"
             />
+            <div v-if="passwordError" class="error-message">*비밀번호는 영문, 숫자, 특수문자(!@#$%^&*)를 포함한 8~20자여야 합니다</div>
+            <div v-if="passwordValid" class="success-message">✓ 사용 가능한 비밀번호입니다</div>
           </div>
           
           <!-- 비밀번호 확인 Input -->
@@ -120,12 +140,14 @@
 
 <script>
 import Header from './Header.vue'
-import { signup, sendEmailVerification, verifyEmail } from '../api/user'
+import Toast from './Toast.vue'
+import { checkEmailDuplicate, checkNicknameDuplicate, sendEmailVerification, verifyEmail, signup } from '../api/client'
 
 export default {
   name: 'SignupStep2',
   components: {
-    Header
+    Header,
+    Toast
   },
   data() {
     return {
@@ -137,13 +159,28 @@ export default {
       },
       nameError: false,
       emailError: false,
+      passwordError: false,
+      passwordValid: false,
       passwordConfirmError: false,
+      // 중복 체크 상태
+      nameCheckStatus: '', // 'checking', 'available', 'unavailable'
+      emailCheckStatus: '', // 'checking', 'available', 'unavailable'
       // 이메일 인증 상태
       isEmailSending: false,
       isEmailSent: false,
       isVerifying: false,
       isEmailVerified: false,
-      verificationCode: ''
+      verificationCode: '',
+      // debounce 타이머
+      nameCheckTimer: null,
+      emailCheckTimer: null,
+      // Toast 상태
+      toast: {
+        show: false,
+        message: '',
+        type: 'success',
+        duration: 3000
+      }
     }
   },
   computed: {
@@ -155,9 +192,13 @@ export default {
              this.signupData.passwordConfirm &&
              !this.nameError &&
              !this.emailError &&
-              !this.passwordConfirmError &&
-              this.signupData.password === this.signupData.passwordConfirm &&
-              this.isEmailVerified
+             !this.passwordError &&
+             !this.passwordConfirmError &&
+             this.passwordValid &&
+             this.signupData.password === this.signupData.passwordConfirm &&
+             this.nameCheckStatus === 'available' &&
+             this.emailCheckStatus === 'available' &&
+             this.isEmailVerified
     }
   },
   methods: {
@@ -177,8 +218,47 @@ export default {
       const koreanRegex = /^[가-힣\s]*$/
       if (this.signupData.name && !koreanRegex.test(this.signupData.name)) {
         this.nameError = true
+        this.nameCheckStatus = ''
+        // 타이머가 있다면 취소
+        if (this.nameCheckTimer) {
+          clearTimeout(this.nameCheckTimer)
+        }
       } else {
         this.nameError = false
+        
+        // 중복 체크 로직 (debounce 적용)
+        if (this.signupData.name.trim() && this.signupData.name.trim().length >= 2) {
+          // 기존 타이머 취소
+          if (this.nameCheckTimer) {
+            clearTimeout(this.nameCheckTimer)
+          }
+          this.nameCheckTimer = setTimeout(() => {
+            this.checkNameDuplicate()
+          }, 300) // 0.3초 후 중복 체크
+        } else {
+          this.nameCheckStatus = ''
+          // 타이머가 있다면 취소
+          if (this.nameCheckTimer) {
+            clearTimeout(this.nameCheckTimer)
+          }
+        }
+      }
+    },
+    async checkNameDuplicate() {
+      if (this.nameError || !this.signupData.name.trim()) return
+      
+      try {
+        this.nameCheckStatus = 'checking'
+        const response = await checkNicknameDuplicate(this.signupData.name.trim())
+        
+        if (response.available) {
+          this.nameCheckStatus = 'available'
+        } else {
+          this.nameCheckStatus = 'unavailable'
+        }
+      } catch (error) {
+        console.error('닉네임 중복 체크 실패:', error)
+        this.nameCheckStatus = ''
       }
     },
     onEmailInput() {
@@ -186,6 +266,7 @@ export default {
       this.isEmailVerified = false
       this.isEmailSent = false
       this.verificationCode = ''
+      this.emailCheckStatus = ''
       this.validateEmail()
     },
     validateEmail() {
@@ -193,20 +274,59 @@ export default {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
       if (this.signupData.email && !emailRegex.test(this.signupData.email)) {
         this.emailError = true
+        this.emailCheckStatus = ''
+        // 타이머가 있다면 취소
+        if (this.emailCheckTimer) {
+          clearTimeout(this.emailCheckTimer)
+        }
       } else {
         this.emailError = false
+        
+        // 중복 체크 로직 (debounce 적용)
+        if (this.signupData.email.trim() && this.signupData.email.includes('@') && this.signupData.email.includes('.')) {
+          // 기존 타이머 취소
+          if (this.emailCheckTimer) {
+            clearTimeout(this.emailCheckTimer)
+          }
+          this.emailCheckTimer = setTimeout(() => {
+            this.checkEmailDuplicate()
+          }, 300) // 0.3초 후 중복 체크
+        } else {
+          this.emailCheckStatus = ''
+          // 타이머가 있다면 취소
+          if (this.emailCheckTimer) {
+            clearTimeout(this.emailCheckTimer)
+          }
+        }
+      }
+    },
+    async checkEmailDuplicate() {
+      if (this.emailError || !this.signupData.email.trim()) return
+      
+      try {
+        this.emailCheckStatus = 'checking'
+        const response = await checkEmailDuplicate(this.signupData.email.trim())
+        
+        if (response.available) {
+          this.emailCheckStatus = 'available'
+        } else {
+          this.emailCheckStatus = 'unavailable'
+        }
+      } catch (error) {
+        console.error('이메일 중복 체크 실패:', error)
+        this.emailCheckStatus = ''
       }
     },
     async sendVerificationCode() {
-      if (this.emailError || !this.signupData.email) return
+      if (this.emailError || !this.signupData.email || this.emailCheckStatus !== 'available') return
       try {
         this.isEmailSending = true
-        await sendEmailVerification(this.signupData.email)
+        const response = await sendEmailVerification(this.signupData.email)
         this.isEmailSent = true
-        alert('인증번호가 이메일로 전송되었습니다.')
+        this.showToast('인증번호가 이메일로 전송되었습니다.', 'success')
       } catch (e) {
         console.error('인증번호 전송 실패:', e)
-        alert(e?.response?.data?.message || '인증번호 전송에 실패했습니다.')
+        this.showToast(e?.response?.data?.message || '인증번호 전송에 실패했습니다.', 'error')
       } finally {
         this.isEmailSending = false
       }
@@ -217,14 +337,32 @@ export default {
         this.isVerifying = true
         await verifyEmail(this.signupData.email, this.verificationCode)
         this.isEmailVerified = true
-        alert('이메일 인증이 완료되었습니다.')
+        this.showToast('이메일 인증이 완료되었습니다.', 'success')
       } catch (e) {
         console.error('이메일 인증 실패:', e)
-        alert(e?.response?.data?.message || '인증번호가 올바르지 않습니다.')
+        this.showToast(e?.response?.data?.message || '인증번호가 올바르지 않습니다.', 'error')
         this.isEmailVerified = false
       } finally {
         this.isVerifying = false
       }
+    },
+    validatePassword() {
+      // 비밀번호 정규식: 영문, 숫자, 특수문자(!@#$%^&*) 포함한 8~20자
+      const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[!@#$%^&*])[A-Za-z\d!@#$%^&*]{8,20}$/
+      
+      if (this.signupData.password && !passwordRegex.test(this.signupData.password)) {
+        this.passwordError = true
+        this.passwordValid = false
+      } else if (this.signupData.password) {
+        this.passwordError = false
+        this.passwordValid = true
+      } else {
+        this.passwordError = false
+        this.passwordValid = false
+      }
+      
+      // 비밀번호가 변경되면 비밀번호 확인도 다시 검증
+      this.validatePasswordConfirm()
     },
     validatePasswordConfirm() {
       // 비밀번호 확인 검증
@@ -237,8 +375,6 @@ export default {
     async handleSubmit() {
       if (this.canSubmit) {
         try {
-          console.log('회원가입 데이터:', this.signupData)
-          
           // 백엔드 API 형식에 맞게 데이터 변환 (name -> nickname)
           const signupData = {
             email: this.signupData.email,
@@ -247,8 +383,7 @@ export default {
           }
           
           const response = await signup(signupData)
-          console.log('회원가입 성공:', response.data)
-          alert('회원가입이 완료되었습니다!')
+          this.showToast('회원가입이 완료되었습니다!', 'success')
           this.$emit('show-login')
         } catch (error) {
           console.error('회원가입 실패:', error)
@@ -262,9 +397,31 @@ export default {
             errorMessage = '입력 정보를 확인해주세요.'
           }
           
-          alert(errorMessage)
+          this.showToast(errorMessage, 'error')
         }
       }
+    },
+    showToast(message, type = 'success', duration = 3000) {
+      this.toast = {
+        show: true,
+        message,
+        type,
+        duration
+      }
+      
+      // Toast가 사라진 후 상태 초기화
+      setTimeout(() => {
+        this.toast.show = false
+      }, duration + 100) // 애니메이션 시간 고려
+    }
+  },
+  beforeUnmount() {
+    // 컴포넌트 제거 시 타이머 정리
+    if (this.nameCheckTimer) {
+      clearTimeout(this.nameCheckTimer)
+    }
+    if (this.emailCheckTimer) {
+      clearTimeout(this.emailCheckTimer)
     }
   }
 }
@@ -432,6 +589,24 @@ export default {
   font-size: 14px;
   font-weight: 300;
   color: #FF7272;
+  font-family: 'Pretendard';
+  text-align: left;
+}
+
+/* Success Message */
+.success-message {
+  font-size: 14px;
+  font-weight: 300;
+  color: #4CAF50;
+  font-family: 'Pretendard';
+  text-align: left;
+}
+
+/* Info Message */
+.info-message {
+  font-size: 14px;
+  font-weight: 300;
+  color: #2196F3;
   font-family: 'Pretendard';
   text-align: left;
 }

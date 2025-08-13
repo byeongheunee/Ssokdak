@@ -31,7 +31,7 @@
               </div>
               <div class="profile-details">
                 <h3>{{ childInfo.name }}</h3>
-                <p>등록 인형: {{ childInfo.toyType }}</p>
+                <p>인형 이름: {{ childInfo.toyType }}</p>
                 <p>감지어: {{ childInfo.category }}</p>
               </div>
             </div>
@@ -163,17 +163,54 @@
       </div>
     </template>
   </div>
+
+  <!-- Toast Component -->
+  <Toast 
+    v-if="toast.show" 
+    :message="toast.message" 
+    :type="toast.type" 
+    :duration="toast.duration"
+  />
+
+  <!-- Confirm Modal -->
+  <Teleport to="body">
+    <div v-if="showConfirmModal" class="confirm-overlay" @click.self="cancelConfirm">
+      <div class="confirm-modal-container">
+        <!-- 모달 헤더 -->
+        <div class="confirm-header">
+          <h3 class="confirm-title">{{ confirmModal.title }}</h3>
+        </div>
+        
+        <!-- 모달 내용 -->
+        <div class="confirm-body">
+          <p class="confirm-message">{{ confirmModal.message }}</p>
+        </div>
+        
+        <!-- 모달 푸터 -->
+        <div class="confirm-footer">
+          <button @click="cancelConfirm" class="confirm-btn cancel">
+            {{ confirmModal.cancelText }}
+          </button>
+          <button @click="executeConfirm" class="confirm-btn confirm">
+            {{ confirmModal.confirmText }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <script>
 import { ref, onMounted } from 'vue';
 import Header from './Header.vue';
-import { getUserInfo } from '../api/user.js';
+import Toast from './Toast.vue';
+import { getUserInfo, getChildDetail, getDetectWords, getChildReport, getLatestChildReport, getChildReportDates } from '../api/user.js';
 
 export default {
   name: 'Dashboard',
   components: {
-    Header
+    Header,
+    Toast
   },
   props: {
     isLoggedIn: {
@@ -184,13 +221,13 @@ export default {
   emits: ['logout', 'navigate-to-page'],
   data() {
     return {
-      userName: '사용자',
+      userName: '',
       // 아기 정보
       childInfo: {
-        name: '이싸피',
-        profileImage: '/images/Family_1.png',
-        toyType: '포키',
-        category: '엄마 / 아빠'
+        name: '',
+        profileImage: '',
+        toyType: '',
+        category: ''
       },
       
       // 현재 날짜 정보
@@ -198,49 +235,35 @@ export default {
       selectedDate: new Date(), // Date 객체로 변경
       
       // 일일 기록
-      dailyRecords: [
-        {
-          id: 1,
-          time: '12:34',
-          detectedKeyword: '엄마',
-        },
-        {
-          id: 2,
-          time: '13:40',
-          detectedKeyword: '아빠',
-        },
-        {
-          id: 3,
-          time: '16:55',
-          detectedKeyword: '엄마',
-        },
-        {
-          id: 4,
-          time: '18:00',
-          detectedKeyword: '아빠',
-        },
-        {
-          id: 5,
-          time: '21:35',
-          detectedKeyword: '엄마',
-        }
-      ],
+      dailyRecords: [],         //  { id, time, detectedKeyword }
       
-      // 일일 리포트
+      // 일일 리포트   {highlight, pattern, pattern2}
       dailyReport: {
-        highlight: '오늘 하루 동안 매우 안정적이고 긍정적인 감정 상태를 보였습니다. 위험 요소나 우려할 만한 행동 패턴은 발견되지 않았으며, 연령대에 적합한 호기심과 활발함을 보여주었습니다.',
-        pattern: '주로 놀이와 관련된 대화가 많았으며, "재밌어", "좋아", "신나" 같은 긍정적인 표현을 자주 사용했습니다. 질문을 많이 하는 모습을 통해 건강한 호기심을 확인할 수 있었고, 예의바른 언어 사용도 돋보였습니다.',
-        pattern2: '주로 놀이와 관련된 대화가 많았으며, "재밌어", "좋아", "신나" 같은 긍정적인 표현을 자주 사용했습니다. 질문을 많이 하는 모습을 통해 건강한 호기심을 확인할 수 있었고, 예의바른 언어 사용도 돋보였습니다.'
+        highlight: '',
+        pattern: '',
+        pattern2: ''
       },
       
-             // 감정 상태 데이터
-       emotionData: {
-         angry: 15,    // 분노
-         sad: 10,      // 슬픔
-         happy: 30,    // 기쁨
-         surprised: 8, // 놀람
-         neutral: 25,  // 중립
-         anxious: 12   // 불안
+       // 감정 상태 데이터    {angry, sad, happy, surprised, neutral, anxious}
+       emotionData: {},
+       
+       // Toast 상태
+       toast: {
+         show: false,
+         message: '',
+         type: 'success',
+         duration: 2000
+       },
+       
+       // 확인 모달 관련 데이터
+       showConfirmModal: false,
+       confirmModal: {
+         title: '',
+         message: '',
+         confirmText: '확인',
+         cancelText: '취소',
+         onConfirm: null,
+         onCancel: null
        }
     }
   },
@@ -283,6 +306,11 @@ export default {
     // 로그인한 경우에만 사용자 정보를 가져옵니다
     if (this.isLoggedIn) {
       await this.fetchUserInfo();
+      const childId = localStorage.getItem('currentChildId')
+      if (childId) {
+        await this.fetchChildInfo(childId);
+        await this.fetchDailyReport(childId, this.formattedSelectedDate);
+      }
     }
     this.drawEmotionChart();
     this.setTodayDate();
@@ -296,6 +324,103 @@ export default {
       } catch (error) {
         console.error('사용자 정보 가져오기 실패:', error);
         this.userName = '사용자';
+      }
+    },
+
+    // 아이 정보 가져오기
+    async fetchChildInfo(childId) {
+      try {
+        const response = await getChildDetail(childId);
+        const detectWords = await getDetectWords(childId);
+        this.childInfo = {
+          name: response.data.childName,
+          profileImage: response.data.profileImagePath,
+          toyType: response.data.wakeWord,
+          category: detectWords.data.map(word => word.word).join(' / ')
+        }
+        console.log("아이 정보:", this.childInfo);
+
+      } catch (error) {
+        console.error('아이 정보 가져오기 실패:', error);
+      }
+    },
+
+    // 일일 리포트 가져오기
+    async fetchDailyReport(childId, date) {
+      try {
+        const response = await getChildReport(childId, date);
+        const todayReport = response.data;
+        if (todayReport) {
+          this.dailyReport = {
+            highlight: todayReport.reportText,
+            pattern: todayReport.reportText,
+            pattern2: todayReport.reportText,
+          };
+          this.dailyRecords = todayReport.recordList;
+          this.emotionData = {
+            angry: todayReport.angerScore,
+            sad: todayReport.sadnessScore,
+            happy: todayReport.joyScore,
+            surprised: todayReport.surpriseScore,
+            neutral: todayReport.neutralScore,
+            anxious: todayReport.fearScore,
+          };
+        } else {
+          // 최신 리포트 가져오기
+          const response = await getLatestChildReport(childId);
+          const latestReport = response.data;
+          this.dailyReport = {
+            highlight: latestReport.reportText,
+            pattern: latestReport.reportText,
+            pattern2: latestReport.reportText,
+          };
+          this.dailyRecords = latestReport.recordList;
+          this.emotionData = {
+            angry: latestReport.angerScore,
+            sad: latestReport.sadnessScore,
+            happy: latestReport.joyScore,
+            surprised: latestReport.surpriseScore,
+            neutral: latestReport.neutralScore,
+            anxious: latestReport.fearScore,
+          };
+        }
+      } catch (err) {
+        console.error('리포트 가져오기 실패:', err);
+        this.dailyReport = {
+          highlight: "존재하지 않음",
+          pattern: "존재하지 않음",
+          pattern2: "존재하지 않음",
+        };
+        this.dailyRecords = [
+          {id: 1, time: "12:34", detectedKeyword: "엄마"},
+        ];
+        this.emotionData = {
+          angry: 0.3,
+          sad: 0.3,
+          happy: 0.15,
+          surprised: 0.1,
+          neutral: 0.1,
+          anxious: 0.05,
+        };
+      }
+    },
+
+    // 리포트 날짜 목록 가져오기
+    async fetchChildReportDates(childId) {
+      try {
+        const response = await getChildReportDates(childId);
+        this.calendarDays = response.data.map(date => ({
+          date: date,
+          day: new Date(date).getDate(),
+          isCurrentMonth: new Date(date).getMonth() === this.currentDate.getMonth(),
+          isSelected: date === this.formattedSelectedDate,
+          hasRecord: this.dailyRecords.some(record => record.date === date)
+        }));
+
+        console.log("리포트 날짜 목록:", this.calendarDays);
+
+      } catch (err) {
+        console.error('리포트 날짜 목록 가져오기 실패:', err);
       }
     },
 
@@ -334,18 +459,24 @@ export default {
     },
     
     deleteRecord(record) {
-      if (confirm(`${record.time} 녹음 기록을 삭제하시겠습니까?`)) {
-        console.log('녹음 기록 삭제:', record);
-        
-        // 로컬 데이터에서 제거 (임시)
-        const index = this.dailyRecords.findIndex(r => r.id === record.id);
-        if (index !== -1) {
-          this.dailyRecords.splice(index, 1);
-        }
-        
-        // TODO: 백엔드 API 호출하여 실제 DB에서 삭제
-        // this.deleteRecordFromDB(record.id);
-      }
+      this.showConfirm(
+        '녹음 기록 삭제',
+        `${record.time} 녹음 기록을 정말로 삭제하시겠습니까?`,
+        () => {
+          console.log('녹음 기록 삭제:', record);
+          
+          // 로컬 데이터에서 제거 (임시)
+          const index = this.dailyRecords.findIndex(r => r.id === record.id);
+          if (index !== -1) {
+            this.dailyRecords.splice(index, 1);
+            this.showToast('녹음 기록이 삭제되었습니다.', 'success');
+          }
+          
+          // TODO: 백엔드 API 호출하여 실제 DB에서 삭제
+          // this.deleteRecordFromDB(record.id);
+        },
+        '삭제'
+      );
     },
     
     previousMonth() {
@@ -463,6 +594,60 @@ export default {
      
      getTotalEmotion() {
        return Object.values(this.emotionData).reduce((a, b) => a + b, 0);
+     },
+     
+     // 토스트 관련 메서드
+     showToast(message, type = 'success', duration = 3000) {
+       this.toast = {
+         show: true,
+         message,
+         type,
+         duration
+       }
+       
+       // Toast가 사라진 후 상태 초기화
+       setTimeout(() => {
+         this.toast.show = false
+       }, duration + 100) // 애니메이션 시간 고려
+     },
+     
+     // 확인 모달 관련 메서드
+     showConfirm(title, message, onConfirm, confirmText = '확인', cancelText = '취소') {
+       this.confirmModal = {
+         title,
+         message,
+         confirmText,
+         cancelText,
+         onConfirm,
+         onCancel: null
+       };
+       this.showConfirmModal = true;
+     },
+     
+     executeConfirm() {
+       if (this.confirmModal.onConfirm) {
+         this.confirmModal.onConfirm();
+       }
+       this.closeConfirm();
+     },
+     
+     cancelConfirm() {
+       if (this.confirmModal.onCancel) {
+         this.confirmModal.onCancel();
+       }
+       this.closeConfirm();
+     },
+     
+     closeConfirm() {
+       this.showConfirmModal = false;
+       this.confirmModal = {
+         title: '',
+         message: '',
+         confirmText: '확인',
+         cancelText: '취소',
+         onConfirm: null,
+         onCancel: null
+       };
      }
   }
 }
@@ -1052,6 +1237,148 @@ export default {
     padding-top: calc(12vh + 4px); /* 작은 화면에서 헤더 높이 조정 */
     gap: 8px;
     max-width: 100vw;
+  }
+}
+
+/* Confirm Modal Styles */
+.confirm-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10000;
+  backdrop-filter: blur(4px);
+}
+
+.confirm-modal-container {
+  background: #FFFFFF;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  width: 400px;
+  max-width: 90vw;
+  overflow: hidden;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  animation: confirmModalSlide 0.3s ease-out;
+}
+
+@keyframes confirmModalSlide {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.confirm-header {
+  padding: 24px 24px 0px 24px;
+  text-align: center;
+}
+
+.confirm-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #07294E;
+  margin: 0;
+  margin-bottom: 8px;
+}
+
+.confirm-body {
+  padding: 16px 24px 24px 24px;
+  text-align: center;
+}
+
+.confirm-message {
+  font-size: 16px;
+  color: #333;
+  line-height: 1.5;
+  margin: 0;
+  word-break: keep-all;
+  white-space: pre-line;
+}
+
+.confirm-footer {
+  background: #F8F9FA;
+  padding: 16px 24px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  border-top: 1px solid #E5E5E5;
+}
+
+.confirm-btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  min-width: 70px;
+}
+
+.confirm-btn.cancel {
+  background: #E5E5E5;
+  color: #666;
+}
+
+.confirm-btn.cancel:hover {
+  background: #D0D0D0;
+  color: #333;
+  transform: translateY(-1px);
+}
+
+.confirm-btn.confirm {
+  background: #E74C3C;
+  color: white;
+  box-shadow: 0 2px 8px rgba(231, 76, 60, 0.2);
+}
+
+.confirm-btn.confirm:hover {
+  background: #C0392B;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(231, 76, 60, 0.3);
+}
+
+/* Confirm Modal Responsive */
+@media (max-width: 480px) {
+  .confirm-modal-container {
+    width: 320px;
+  }
+  
+  .confirm-header {
+    padding: 20px 20px 0px 20px;
+  }
+  
+  .confirm-title {
+    font-size: 18px;
+  }
+  
+  .confirm-body {
+    padding: 14px 20px 20px 20px;
+  }
+  
+  .confirm-message {
+    font-size: 15px;
+  }
+  
+  .confirm-footer {
+    padding: 14px 20px;
+    gap: 10px;
+  }
+  
+  .confirm-btn {
+    font-size: 13px;
+    padding: 8px 16px;
+    min-width: 60px;
   }
 }
 </style>
