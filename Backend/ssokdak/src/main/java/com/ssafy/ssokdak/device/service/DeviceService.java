@@ -132,7 +132,6 @@ public class DeviceService {
         if (req.getEmotion() != null && req.getEmotion().getDate() != null) {
             date = parseYyyyMmDd(req.getEmotion().getDate());
         }
-        // getFirst() → get(0)로 변경 (1번 수정)
         if (date == null && !agg.sessions.isEmpty() && agg.sessions.get(0).start != null) {
             date = agg.sessions.get(0).start.toLocalDate();
         }
@@ -153,12 +152,11 @@ public class DeviceService {
 
         c = conversationRepo.save(c);
 
-        // (선택) critical_segments null 가드
         if (req.getCriticalSegments() == null) {
             log.warn("critical_segments 가 null 입니다. 빈 리스트로 대체합니다.");
         }
 
-        // linkClipsFromJson 예외로 전체 트랜잭션 깨지지 않도록 래핑 (2번 수정)
+        // critical segments에서 오디오 클립 연결 (실패해도 전체 트랜잭션 유지)
         try {
             linkClipsFromJson(serial, c.getConversationId(), req);
         } catch (Exception e) {
@@ -288,14 +286,13 @@ public class DeviceService {
         return hh * 3600 + mm * 60 + ss;
     }
 
-    private Optional<String> selectContainerFile(String serial, String pointFileName, Map<String, List<String>> dayFilesCache) {
+    private Optional<String> selectContainerFile(String serial, String pointFileName) {
         Matcher pm = POINT_WAV.matcher(pointFileName);
         if (!pm.matches()) return Optional.empty();
         String date = pm.group(1);
         int pointSec = hhmmssToSec(pm.group(2));
 
-        List<String> dayFiles = dayFilesCache.computeIfAbsent(date, d -> storage.listDayRecordFiles(serial, d));
-        for (String fn : dayFiles) {
+        for (String fn : storage.listDayRecordFiles(serial, date)) {
             Matcher rm = RANGE_WAV.matcher(fn);
             if (!rm.matches()) continue;
             if (!date.equals(rm.group(1))) continue;
@@ -309,6 +306,43 @@ public class DeviceService {
         return Optional.empty();
     }
 
+    // ======== 변경 핵심: 리스트의 리스트 파싱 유틸 ========
+    private static String asString(Object o) { return (o == null) ? null : String.valueOf(o).trim(); }
+
+    private static Double asDouble(Object o) {
+        if (o == null) return null;
+        if (o instanceof Number n) return n.doubleValue();
+        try { return Double.valueOf(o.toString()); } catch (Exception e) { return null; }
+    }
+
+    /** [["그만", 0.92, "anger"], ["도와줘", 0.88]] -> ["그만","도와줘"] */
+    private static List<String> extractTokens(List<List<Object>> rows) {
+        if (rows == null || rows.isEmpty()) return List.of();
+        List<String> out = new ArrayList<>();
+        for (List<Object> r : rows) {
+            if (r == null || r.isEmpty()) continue;
+            String token = asString(r.get(0));
+            if (token != null && !token.isBlank()) out.add(token);
+        }
+        return out;
+    }
+
+    /** [["분노",0.91], ["슬픔",0.2]] -> "분노"(최대점수) */
+    private static String pickTopLabel(List<List<Object>> rows) {
+        if (rows == null || rows.isEmpty()) return null;
+        String best = null;
+        double bestScore = -1;
+        for (List<Object> r : rows) {
+            if (r == null || r.isEmpty()) continue;
+            String label = asString(r.get(0));
+            Double score = (r.size() > 1) ? asDouble(r.get(1)) : null;
+            if (label != null && !label.isBlank() && score != null && score > bestScore) {
+                bestScore = score; best = label;
+            }
+        }
+        return best;
+    }
+
     @Transactional
     public void linkClipsFromJson(String serial, Long conversationId, ConversationJsonRequest req) {
         if (req.getCriticalSegments() == null) return;
@@ -318,8 +352,6 @@ public class DeviceService {
             log.warn("childId 조회 실패 (serial={})", serial);
             return;
         }
-
-        Map<String, List<String>> dayFilesCache = new HashMap<>();
 
         for (var seg : req.getCriticalSegments()) {
             if (seg == null) continue;
@@ -336,7 +368,7 @@ public class DeviceService {
             }
 
             // 같은 날짜 폴더에서 point를 포함하는 컨테이너 파일 찾기
-            java.util.Optional<String> containerOpt = selectContainerFile(serial, pointName, dayFilesCache);
+            java.util.Optional<String> containerOpt = selectContainerFile(serial, pointName);
             if (containerOpt.isEmpty()) {
                 log.warn("무시: 매칭되는 컨테이너 없음 (serial={}, point={})", serial, pointName);
                 continue;
@@ -362,67 +394,44 @@ public class DeviceService {
             AudioClip clip = audioClipRepo.findBySerialAndAudioPath(serial, key)
                     .orElseGet(AudioClip::new);
 
+            // ====== 새 구조 반영: 키워드/감정 안전 파싱 ======
+            List<String> dangerTokens = extractTokens(seg.getDangerKeywords());
+            List<String> targetTokens = extractTokens(seg.getTargetKeywords());
+
+            // detectedWord 우선순위: danger → target → topEmotion → matchedEmotions(최고 점수)
+            String detectedWord = null;
+            if (!dangerTokens.isEmpty()) {
+                detectedWord = String.join(",", dangerTokens);
+            } else if (!targetTokens.isEmpty()) {
+                detectedWord = String.join(",", targetTokens);
+            } else if (seg.getTopEmotion() != null && !seg.getTopEmotion().isBlank()) {
+                detectedWord = seg.getTopEmotion().trim();
+            } else {
+                detectedWord = pickTopLabel(seg.getMatchedEmotions());
+            }
+
+            // emotion 우선순위: topEmotion → matchedEmotions(최고 점수)
+            String emotion = null;
+            if (seg.getTopEmotion() != null && !seg.getTopEmotion().isBlank()) {
+                emotion = seg.getTopEmotion().trim();
+            } else {
+                emotion = pickTopLabel(seg.getMatchedEmotions());
+            }
+
             String audioUrl = "/audio/" + key.replace("\\", "/");
 
             clip.setSerial(serial);
             clip.setChildId(childId);
             clip.setStartTime(startSec);
             clip.setEndTime(endSec);
-
-            // ① 위험 키워드: danger_keywords 없으면 null
-            if (seg.getDangerKeywords() != null && !seg.getDangerKeywords().isEmpty()) {
-                clip.setDetectedWord(String.join(",", seg.getDangerKeywords()));
-            } else {
-                clip.setDetectedWord(null);
-            }
-
-            // ② 감정: top_emotion 없으면 null
-            if (seg.getTopEmotion() != null && !seg.getTopEmotion().isBlank()) {
-                clip.setEmotion(seg.getTopEmotion());
-            } else {
-                clip.setEmotion(null);
-            }
-
+            clip.setDetectedWord(isBlank(detectedWord) ? null : detectedWord);
+            clip.setEmotion(isBlank(emotion) ? null : emotion);
             clip.setSegmentText(seg.getText());
             clip.setAudioPath(audioUrl);
             clip.setCreatedAt(java.time.LocalDateTime.now());
 
             audioClipRepo.save(clip);
         }
-    }
-
-
-
-    private static String pickDetected(ConversationJsonRequest.CriticalSegment seg) {
-        String w = firstKeyword(seg.getDangerKeywords());
-        if (!isBlank(w)) return w;
-        w = firstKeyword(seg.getTargetKeywords());
-        if (!isBlank(w)) return w;
-        String top = safe(seg.getTopEmotion());
-        return top.isEmpty() ? "unknown" : top;
-    }
-
-    @SuppressWarnings({"rawtypes"})
-    private static String firstKeyword(Object keywords) {
-        if (keywords == null) return null;
-
-        if (keywords instanceof List list) {
-            if (list.isEmpty()) return null;
-            Object first = list.get(0);
-            if (first == null) return null;
-
-            if (first instanceof List inner) {
-                if (inner.isEmpty() || inner.get(0) == null) return null;
-                String s = String.valueOf(inner.get(0)).trim();
-                return s.isEmpty() ? null : s;
-            } else {
-                String s = String.valueOf(first).trim();
-                return s.isEmpty() ? null : s;
-            }
-        }
-
-        String s = String.valueOf(keywords).trim();
-        return s.isEmpty() ? null : s;
     }
 
     @Transactional(readOnly = true)
