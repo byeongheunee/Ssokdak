@@ -1,10 +1,10 @@
 import axios from "axios";
 
-// const api = axios.create({
-//     baseURL: import.meta.env.VITE_API_BASE_URL || "https://www.ssokdak.site",
-//     withCredentials: false,    // 쿠키, 세션 필요하면 true
-//     timeout: 30000,
-// })
+const api = axios.create({
+    baseURL: import.meta.env.VITE_API_BASE_URL || "https://www.ssokdak.site",
+    withCredentials: false,    // 쿠키, 세션 필요하면 true
+    timeout: 30000,
+})
 
 // 이메일 중복 체크
 export const checkEmailDuplicate = async (email) => {
