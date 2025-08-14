@@ -47,8 +47,8 @@ public class ConversationJsonRequest {
         private List<List<Object>> emotionScores;   // "emotion_scores"
         private List<List<Object>> matchedEmotions; // "matched_emotions"
 
-        private List<String> dangerKeywords;      // "danger_keywords"
-        private List<String> targetKeywords;      // "target_keywords"
+        private List<List<Object>> dangerKeywords;      // "danger_keywords"
+        private List<List<Object>> targetKeywords;      // "target_keywords"
     }
 
     @Data
