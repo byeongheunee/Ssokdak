@@ -4,9 +4,9 @@
 #include <alsa/asoundlib.h>
 
 // 디렉터리 이름 및 ALSA 기본 설정
-// #define OUTPUT_DIR "../../../S13P11A103/AI/data"
-#define OUTPUT_DIR "../AI/data"
-#define PCM_DEVICE "plughw:0,0"
+// #define OUTPUT_DIR는 임베디드 폴더안 data에 저장
+#define OUTPUT_DIR "/home/pi/Desktop/S13P11A103/Embedded/raspi/data"
+#define PCM_DEVICE "plughw:2,0"
 #define RATE 16000
 #define CHANNELS 1
 #define FORMAT SND_PCM_FORMAT_S16_LE

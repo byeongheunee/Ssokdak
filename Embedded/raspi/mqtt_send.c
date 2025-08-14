@@ -1,4 +1,4 @@
-#include "mqtt_utils.h"
+#include "mqtt_send.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -77,11 +77,11 @@ mqtt_client_t mqtt_connect() {
 
     int rc = MQTTClient_connect(client, &conn_opts);
     if (rc != MQTTCLIENT_SUCCESS) {
-        printf("MQTT 연결 실패: 코드 %d\n", rc);
-        MQTTClient_destroy(&client);
+        printf("MQTT connection failed: code %d\n", rc);
+        MQTTClient_destroy((void**)&client);  // 캐스팅 추가
         return NULL;
     }
-    printf("MQTT 브로커 연결됨\n");
+    printf("Connected to MQTT broker\n");
     return client;
 }
 
@@ -90,28 +90,28 @@ void mqtt_disconnect(mqtt_client_t* client) {
     if (client == NULL || *client == NULL) return;
 
     MQTTClient_disconnect(*client, 10000);
-    MQTTClient_destroy((void**)client);
+    MQTTClient_destroy((void**)client);  // 캐스팅 추가
     *client = NULL;
 }
 
 // MQTT 파일 전송 함수
 int mqtt_send_file(mqtt_client_t client, const char* filepath) {
     if (!file_exists(filepath)) {
-        printf("파일 없음: %s\n", filepath);
+        printf("File not found: %s\n", filepath);
         return -1;
     }
 
     size_t file_size = 0;
     unsigned char* file_data = read_file(filepath, &file_size);
     if (!file_data) {
-        printf("파일 읽기 실패\n");
+        printf("Failed to read file\n");
         return -1;
     }
 
     char* b64_encoded = base64_encode(file_data, file_size);
     free(file_data);
     if (!b64_encoded) {
-        printf("Base64 인코딩 실패\n");
+        printf("Base64 encoding failed\n");
         return -1;
     }
 
@@ -124,7 +124,7 @@ int mqtt_send_file(mqtt_client_t client, const char* filepath) {
     char* payload = (char*)malloc(payload_len);
     if (!payload) {
         free(b64_encoded);
-        printf("메모리 할당 실패\n");
+        printf("Memory allocation failed\n");
         return -1;
     }
 
@@ -140,10 +140,10 @@ int mqtt_send_file(mqtt_client_t client, const char* filepath) {
     int rc = MQTTClient_publishMessage(client, MQTT_TOPIC, &pubmsg, &token);
     if (rc == MQTTCLIENT_SUCCESS) {
         MQTTClient_waitForCompletion(client, token, MQTT_TIMEOUT);
-        printf("MQTT 전송 완료: %s\n", filename);
+        printf("MQTT message sent: %s\n", filename);
     }
     else {
-        printf("MQTT 전송 실패: 코드 %d\n", rc);
+        printf("MQTT message send failed: code %d\n", rc);
     }
 
     free(payload);

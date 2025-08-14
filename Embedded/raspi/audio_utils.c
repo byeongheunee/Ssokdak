@@ -3,12 +3,12 @@
 #include <stdio.h>
 #include <math.h>
 
-int init_mic(snd_pcm_t **capture_handle) {
-    snd_pcm_hw_params_t *params;
+int init_mic(snd_pcm_t** capture_handle) {
+    snd_pcm_hw_params_t* params;
     unsigned int rate = RATE;
 
     if (snd_pcm_open(capture_handle, PCM_DEVICE, SND_PCM_STREAM_CAPTURE, 0) < 0) {
-        perror("🎤 마이크 열기 실패");
+        perror("Failed to open microphone");
         return -1;
     }
 
@@ -25,12 +25,12 @@ int init_mic(snd_pcm_t **capture_handle) {
     return 0;
 }
 
-int init_speaker(snd_pcm_t **playback_handle) {
-    snd_pcm_hw_params_t *params;
+int init_speaker(snd_pcm_t** playback_handle) {
+    snd_pcm_hw_params_t* params;
     unsigned int rate = RATE;
 
     if (snd_pcm_open(playback_handle, PCM_DEVICE, SND_PCM_STREAM_PLAYBACK, 0) < 0) {
-        perror("🔊 스피커 열기 실패");
+        perror("Failed to open speaker");
         return -1;
     }
 
@@ -74,12 +74,13 @@ void write_wav_header(FILE* f, int sample_rate, int num_channels, int bits_per_s
 }
 
 int ensure_output_directory() {
-    struct stat st = {0};
+    struct stat st = { 0 };
     if (stat(OUTPUT_DIR, &st) == -1) {
         if (mkdir(OUTPUT_DIR, 0755) == 0) {
-            printf("📁 '%s' 디렉터리 생성됨\n", OUTPUT_DIR);
-        } else {
-            perror("❌ 디렉터리 생성 실패");
+            printf("Directory '%s' created\n", OUTPUT_DIR);
+        }
+        else {
+            perror("Failed to create directory");
             return 1;
         }
     }

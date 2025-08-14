@@ -5,9 +5,9 @@
 #include <stddef.h>
 
 // 클라이언트 ID를 "pi"로 변경
-#define MQTT_ADDRESS   "tcp://70.12.246.34:1883"
+#define MQTT_ADDRESS   "tcp://70.12.245.102:1883"
 #define MQTT_CLIENTID  "pi"
-#define MQTT_TOPIC     "send"    // 토픽을 "send"로 설정
+#define MQTT_TOPIC     "send" 
 #define MQTT_QOS       1
 #define MQTT_TIMEOUT   10000L
 
