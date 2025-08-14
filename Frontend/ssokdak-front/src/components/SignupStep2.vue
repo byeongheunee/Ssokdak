@@ -23,7 +23,7 @@
         <form class="signup-form" @submit.prevent="handleSubmit">
           <!-- 이름 Input -->
           <div class="input-group">
-            <label class="input-label">이름</label>
+            <label class="input-label">닉네임</label>
             <input
               type="text"
               v-model="signupData.name"
