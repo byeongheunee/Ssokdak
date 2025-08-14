@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ===== 대상 경로 =====
-TARGET_DIR="/home/a103/Desktop/S13P11A103/Embedded/jetson/test2"
+TARGET_DIR="/home/a103/Desktop/S13P11A103/Embedded/jetson"
 BIN_NAMES=("main" "file_sender")   # test2의 실행파일들
 PY_SCRIPT="/home/a103/Desktop/S13P11A103/AI/main_gcp.py"  # 종료 대상 파이썬 스크립트
 

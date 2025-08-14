@@ -2,12 +2,12 @@
 set -euo pipefail
 
 # ===== 경로 설정 =====
-TEST2_DIR="/home/a103/Desktop/S13P11A103/Embedded/jetson/test2"
+TEST2_DIR="/home/a103/Desktop/S13P11A103/Embedded/jetson"
 AI_DIR="/home/a103/Desktop/S13P11A103/AI"
 MAIN_BIN="${TEST2_DIR}/main"
 SEND_BIN="${TEST2_DIR}/file_sender"
 
-PY_SCRIPT="${AI_DIR}/main_gcp.py"
+PY_SCRIPT="${AI_DIR}/main.py"
 VENV_DIR="${AI_DIR}/venv"
 VENV_PY="${VENV_DIR}/bin/python3"   # 가상환경의 python3 (source 없이도 venv 사용 가능)
 
@@ -18,7 +18,7 @@ mkdir -p "$TEST2_LOG_DIR" "$AI_LOG_DIR"
 
 MAIN_PID="${TEST2_DIR}/main.pid"
 SEND_PID="${TEST2_DIR}/send.pid"
-PY_PID="${AI_DIR}/main_gcp.pid"
+PY_PID="${AI_DIR}/main.pid"
 
 ts() { date +"%Y%m%d_%H%M%S"; }
 
@@ -145,5 +145,5 @@ start_py_with_venv() {
 # ===== 실제 실행 =====
 start_exe "$MAIN_BIN" "$TEST2_DIR" "$TEST2_LOG_DIR" "$MAIN_PID" "main"
 start_exe "$SEND_BIN" "$TEST2_DIR" "$TEST2_LOG_DIR" "$SEND_PID" "send"
-start_py_with_venv "$VENV_DIR" "$VENV_PY" "$PY_SCRIPT" "$AI_DIR" "$AI_LOG_DIR" "$PY_PID" "main_gcp.py"
+start_py_with_venv "$VENV_DIR" "$VENV_PY" "$PY_SCRIPT" "$AI_DIR" "$AI_LOG_DIR" "$PY_PID" "main.py"
 

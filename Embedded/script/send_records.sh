@@ -94,7 +94,7 @@ for f in "${wav_list[@]}"; do
         -H "x-api-key: ${IOT_API_KEY}" \
         -H "Connection: close" \
         -H "Expect:" \
-        -F "file=@${f};type=audio/wav" \
+        -F "audio=@${f};type=audio/wav" \
         -F "filename=${filename}" \
         -F "record_date=${DATE}" \
         -X POST "$url"

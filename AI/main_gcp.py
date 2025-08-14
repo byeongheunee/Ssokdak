@@ -74,6 +74,7 @@ def main():
     critical_segments = []
     last_active_time = time.time()
     chat_log = []
+    print("wakewords: " ,wakewords)
 
     while True:
         audio_files, folder_path = get_sorted_audio_files("data")

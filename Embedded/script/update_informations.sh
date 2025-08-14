@@ -23,7 +23,7 @@ echo "[INFO] GET -> ${url}"
 TMP_JSON="$(mktemp)"
 curl -sS --http1.1 -m "${CURL_TIMEOUT}" \
   -H "Connection: close" \
-  -H "x-api-key: ${IOT_API_KEY:-dev-key-change-me}" \
+  -H "accept: application/json" \
   -X GET "$url" -o "$TMP_JSON"
 
 echo "----------------------------------------"
@@ -33,9 +33,10 @@ echo "----------------------------------------"
 
 # ===== 파싱 및 저장 =====
 info_val=$(jq -r '.informations // ""' "$TMP_JSON")
-wake_val=$(jq -r '.wakewords // ""' "$TMP_JSON")
+#wake_val=$(jq -r '.wakewords // ""' "$TMP_JSON")
+wake_val=$(jq -r '.wakewords[0] // ""' "$TMP_JSON")   # 첫 번째 요소만
 target_val=$(jq -r '.targetWords // ""' "$TMP_JSON")
-voice_type_val=$(jq -r '.voiceType // ""' "$TMP_JSON")
+voice_type_val=$(jq -r '.voice_type // ""' "$TMP_JSON")
 
 # 파싱 결과 확인
 echo "[DEBUG] 추출된 값:"
