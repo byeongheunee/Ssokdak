@@ -54,11 +54,7 @@ public class ConversationService {
     /** 자녀의 모든 리포트 날짜 목록 */
     @Transactional(readOnly = true)
     public List<LocalDate> getAllReportDates(Long childId) {
-        return conversationRepository.findByChildId(childId).stream()
-                .map(Conversation::getDate)
-                .distinct()
-                .sorted()
-                .collect(Collectors.toList());
+        return conversationRepository.findDatesByChildId(childId);
     }
 
     /**
