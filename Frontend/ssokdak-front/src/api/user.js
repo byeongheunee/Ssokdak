@@ -214,12 +214,9 @@ export function deleteDetectWord(detectWordId) {
 // 자녀 프로필 이미지 조회
 export function getChildProfileImage(childId) {
   assertValidId(childId, 'childId')
-  const token = localStorage.getItem('accessToken')
+  // Authorization 헤더는 전역 인터셉터에서 자동 첨부
   return api.get(`/api/children/${childId}/profile-image`, { 
-    responseType: 'blob',
-    headers: {
-      'Authorization': `Bearer ${token}`
-    }
+    responseType: 'blob'
   });
 }
 

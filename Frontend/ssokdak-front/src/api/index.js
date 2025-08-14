@@ -90,6 +90,11 @@ api.interceptors.response.use(
         return Promise.reject(error);
       }
 
+      // 프로필 이미지 개별 리소스 401은 글로벌 로그아웃으로 처리하지 않음
+      if (error.config?.url?.includes('/profile-image')) {
+        return Promise.reject(error);
+      }
+
       // 토큰이 만료되었거나 유효하지 않은 경우
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');

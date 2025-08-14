@@ -1,5 +1,6 @@
 <script setup>
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { getUserInfo } from './api/user'
 import MainPage from './components/MainPage.vue'
 import LoginPage from './components/LoginPage.vue'
 import SignupPage from './components/SignupPage.vue'
@@ -33,6 +34,7 @@ const handleUnauthorized = async () => {
     localStorage.removeItem('accessToken')
     localStorage.removeItem('refreshToken')
     localStorage.removeItem('userInfo')
+    localStorage.removeItem('childrenSnapshot')
   } catch (e) {}
   isLoggedIn.value = false
   await nextTick()
@@ -49,6 +51,19 @@ onMounted(() => {
       if (parsed?.nickname) userName.value = parsed.nickname
     }
   } catch (e) {}
+
+  // 로그인 상태면 서버에서 최신 사용자 정보 동기화
+  if (isLoggedIn.value) {
+    ;(async () => {
+      try {
+        const res = await getUserInfo()
+        const data = res?.data || {}
+        const nickname = data.nickname || data.name || '사용자'
+        userName.value = nickname
+        try { localStorage.setItem('userInfo', JSON.stringify({ nickname, email: data.email || '' })) } catch (e) {}
+      } catch (e) {}
+    })()
+  }
 
   // 전역 401 이벤트 리스너 등록
   window.addEventListener('app:unauthorized', handleUnauthorized)
@@ -138,7 +153,18 @@ const handleSignup = () => {
 
 // 로그인 성공 처리
 const handleLoginSuccess = () => {
+  try { localStorage.removeItem('childrenSnapshot') } catch (e) {}
   isLoggedIn.value = true
+  // 로그인 직후 최신 사용자 닉네임 동기화
+  ;(async () => {
+    try {
+      const res = await getUserInfo()
+      const data = res?.data || {}
+      const nickname = data.nickname || data.name || '사용자'
+      userName.value = nickname
+      try { localStorage.setItem('userInfo', JSON.stringify({ nickname, email: data.email || '' })) } catch (e) {}
+    } catch (e) {}
+  })()
   // showMainPage()
   showChildInfoPage()
 }
@@ -148,6 +174,7 @@ const handleLogout = async () => {
   localStorage.removeItem('accessToken')
   localStorage.removeItem('refreshToken')
   localStorage.removeItem('userInfo')
+  localStorage.removeItem('childrenSnapshot')
   isLoggedIn.value = false
   // 헤더가 먼저 재렌더링되도록 다음 사이클까지 대기
   await nextTick()
