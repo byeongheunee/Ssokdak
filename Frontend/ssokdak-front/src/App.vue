@@ -1,5 +1,5 @@
 <script setup>
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import MainPage from './components/MainPage.vue'
 import LoginPage from './components/LoginPage.vue'
 import SignupPage from './components/SignupPage.vue'
@@ -27,6 +27,18 @@ const checkLoginStatus = () => {
 }
 
 // 컴포넌트 마운트 시 로그인 상태 확인
+const handleUnauthorized = async () => {
+  // 전역 401 처리: 토큰 정리 후 로그인 페이지로 전환 (전체 리로드 없음)
+  try {
+    localStorage.removeItem('accessToken')
+    localStorage.removeItem('refreshToken')
+    localStorage.removeItem('userInfo')
+  } catch (e) {}
+  isLoggedIn.value = false
+  await nextTick()
+  showLoginPage()
+}
+
 onMounted(() => {
   checkLoginStatus()
   // 캐시된 사용자명 있으면 우선 표시
@@ -37,6 +49,13 @@ onMounted(() => {
       if (parsed?.nickname) userName.value = parsed.nickname
     }
   } catch (e) {}
+
+  // 전역 401 이벤트 리스너 등록
+  window.addEventListener('app:unauthorized', handleUnauthorized)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('app:unauthorized', handleUnauthorized)
 })
 
 const showLoginPage = () => {

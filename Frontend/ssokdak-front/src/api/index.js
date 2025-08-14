@@ -7,6 +7,26 @@ const api = axios.create({
   withCredentials: false, // CORS 요청 시 credentials 비활성화
 });
 
+// 인증 제외(공개) 엔드포인트 목록
+const PUBLIC_ENDPOINTS = [
+  '/api/users/login',
+  '/api/users/signup',
+  '/api/users/email-send',
+  '/api/users/email-verify',
+  '/api/users/email-check',
+  '/api/users/nickname-check',
+  '/api/users/password-reset',
+  '/api/users/password-reset/send',
+  '/api/users/refresh',
+  '/api/users/logout',
+  '/api/device/verify',
+];
+
+function shouldAttachAuth(url) {
+  if (!url) return true;
+  return !PUBLIC_ENDPOINTS.some((path) => url.includes(path));
+}
+
 // 요청 인터셉터 - JWT 토큰 자동 추가 및 Content-Type 조건 처리
 api.interceptors.request.use(
   (config) => {
@@ -16,7 +36,7 @@ api.interceptors.request.use(
     }
 
     const token = localStorage.getItem('accessToken');
-    if (token) {
+    if (token && shouldAttachAuth(config.url)) {
       // eslint-disable-next-line dot-notation
       config.headers['Authorization'] = `Bearer ${token}`;
     }
@@ -69,12 +89,15 @@ api.interceptors.response.use(
       if (error.config?.url?.includes('/logout')) {
         return Promise.reject(error);
       }
-      
+
       // 토큰이 만료되었거나 유효하지 않은 경우
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
-      // 로그인 페이지로 리다이렉트
-      window.location.href = '/login';
+
+      // 전체 리로드 대신 앱에 이벤트 통지하여 SPA 내부에서 처리
+      try {
+        window.dispatchEvent(new CustomEvent('app:unauthorized'));
+      } catch (e) {}
     }
     return Promise.reject(error);
   }

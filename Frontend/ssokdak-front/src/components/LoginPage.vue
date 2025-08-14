@@ -104,6 +104,11 @@ export default {
     },
     async handleSubmit() {
       // 로그인 처리 로직
+      // 기존 토큰이 남아 있을 경우 충돌 방지를 위해 제거
+      try {
+        localStorage.removeItem('accessToken')
+        localStorage.removeItem('refreshToken')
+      } catch (e) {}
       if (this.loginData.email && this.loginData.password) {
         this.isLoading = true
         try {
