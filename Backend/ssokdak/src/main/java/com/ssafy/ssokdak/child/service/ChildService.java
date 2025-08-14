@@ -136,6 +136,12 @@ public class ChildService {
     }
 
     @Transactional(readOnly = true)
+    public boolean ownsChild(String email, Long childId) {
+        if (email == null || email.isBlank() || childId == null) return false;
+        return childRepository.existsByChildIdAndUser_Email(childId, email);
+    }
+
+    @Transactional(readOnly = true)
     public ChildDetailResponse getChildDetail(String email, Long childId) {
         User user = getUserByEmail(email);
         Child child = getChildById(childId);

@@ -50,9 +50,7 @@ public class ConversationController {
         }
 
         // 2) 소유 자녀 검증: 로그인 사용자의 children 중 childId가 포함되는지 확인
-        List<ChildResponse> children = childService.getChildren(email);
-        boolean owner = children != null && children.stream()
-                .anyMatch(ch -> Objects.equals(ch.childId(), childId));
+        boolean owner = childService.ownsChild(email, childId);
         if (!owner) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this child");
         }
@@ -97,9 +95,7 @@ public class ConversationController {
         }
 
         // 2) 소유 자녀 검증: 로그인 사용자의 children 중 childId가 포함되는지 확인
-        List<ChildResponse> children = childService.getChildren(email);
-        boolean owner = children != null && children.stream()
-                .anyMatch(ch -> Objects.equals(ch.childId(), childId));
+        boolean owner = childService.ownsChild(email, childId);
         if (!owner) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this child");
         }
@@ -143,9 +139,7 @@ public class ConversationController {
         }
 
         // 2) 소유 자녀 검증: 로그인 사용자의 children 중 childId가 포함되는지 확인
-        List<ChildResponse> children = childService.getChildren(email);
-        boolean owner = children != null && children.stream()
-                .anyMatch(ch -> Objects.equals(ch.childId(), childId));
+        boolean owner = childService.ownsChild(email, childId);
         if (!owner) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this child");
         }
