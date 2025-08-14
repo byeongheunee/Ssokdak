@@ -48,8 +48,7 @@ int main(void) {
     printf("Running... Press Ctrl+C to exit.\n");
 
     while (!stop_flag) {
-        // Paho C 동기 클라이언트는 내부 스레드가 콜백을 호출하므로 여기선 가볍게 sleep만 해도 됩니다.
-        // (원한다면 주기 로그/헬스체크 추가 가능)
+        // Paho C 동기 클라이언트: 내부 수신 스레드가 콜백 호출
         sleep(1);
     }
 
