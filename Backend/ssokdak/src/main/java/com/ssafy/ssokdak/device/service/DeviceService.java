@@ -288,13 +288,14 @@ public class DeviceService {
         return hh * 3600 + mm * 60 + ss;
     }
 
-    private Optional<String> selectContainerFile(String serial, String pointFileName) {
+    private Optional<String> selectContainerFile(String serial, String pointFileName, Map<String, List<String>> dayFilesCache) {
         Matcher pm = POINT_WAV.matcher(pointFileName);
         if (!pm.matches()) return Optional.empty();
         String date = pm.group(1);
         int pointSec = hhmmssToSec(pm.group(2));
 
-        for (String fn : storage.listDayRecordFiles(serial, date)) {
+        List<String> dayFiles = dayFilesCache.computeIfAbsent(date, d -> storage.listDayRecordFiles(serial, d));
+        for (String fn : dayFiles) {
             Matcher rm = RANGE_WAV.matcher(fn);
             if (!rm.matches()) continue;
             if (!date.equals(rm.group(1))) continue;
@@ -312,6 +313,14 @@ public class DeviceService {
     public void linkClipsFromJson(String serial, Long conversationId, ConversationJsonRequest req) {
         if (req.getCriticalSegments() == null) return;
 
+        Long childId = resolveChildIdBySerial(serial);
+        if (childId == null) {
+            log.warn("childId 조회 실패 (serial={})", serial);
+            return;
+        }
+
+        Map<String, List<String>> dayFilesCache = new HashMap<>();
+
         for (var seg : req.getCriticalSegments()) {
             if (seg == null) continue;
 
@@ -327,7 +336,7 @@ public class DeviceService {
             }
 
             // 같은 날짜 폴더에서 point를 포함하는 컨테이너 파일 찾기
-            java.util.Optional<String> containerOpt = selectContainerFile(serial, pointName);
+            java.util.Optional<String> containerOpt = selectContainerFile(serial, pointName, dayFilesCache);
             if (containerOpt.isEmpty()) {
                 log.warn("무시: 매칭되는 컨테이너 없음 (serial={}, point={})", serial, pointName);
                 continue;
@@ -352,12 +361,6 @@ public class DeviceService {
 
             AudioClip clip = audioClipRepo.findBySerialAndAudioPath(serial, key)
                     .orElseGet(AudioClip::new);
-
-            Long childId = resolveChildIdBySerial(serial);
-            if (childId == null) {
-                log.warn("childId 조회 실패 (serial={})", serial);
-                return;
-            }
 
             String audioUrl = "/audio/" + key.replace("\\", "/");
 
