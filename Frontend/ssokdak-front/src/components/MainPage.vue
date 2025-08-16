@@ -20,7 +20,7 @@
 
       <!-- Right Section - Image -->
       <div class="image-section">
-        <img class="main-image" :src="currentImage" alt="Main Image" />
+        <img class="main-image" :key="cacheBuster" :src="currentImageUrl" alt="Main Image" />
         
         <!-- Pagination Dots -->
         <div class="pagination-dots">
@@ -285,16 +285,24 @@ export default {
         '/images/main_2.png',
         '/images/main_3.png'
       ],
-      imageInterval: null
+      imageInterval: null,
+      cacheBuster: 0
     }
   },
   computed: {
     currentImage() {
       return this.images[this.currentImageIndex]
+    },
+    currentImageUrl() { return `${this.currentImage}?v=${this.cacheBuster}` }
+  },
+  watch: {
+    currentImageIndex() {
+      this.cacheBuster++
     }
   },
   mounted() {
     this.initScrollAnimation()
+    this.preloadImages()
     this.startImageRotation()
   },
   beforeUnmount() {
